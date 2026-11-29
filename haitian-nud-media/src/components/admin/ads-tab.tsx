@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { consumeAuthenticatedSSE } from "@/lib/authenticated-sse";
+import { watchUploadJob } from "@/lib/authenticated-sse";
 import { supabase } from "@/lib/supabase";import { useTranslation } from "react-i18next";
 
 export function AdsTab({ token }: {token: string;}) {const { t } = useTranslation();
@@ -35,18 +35,13 @@ export function AdsTab({ token }: {token: string;}) {const { t } = useTranslatio
     setProgress(0);
     setMessage(t("Connexion..."));
 
-    const streamController = new AbortController();
-    consumeAuthenticatedSSE(
-      `https://api.haitiannud.com/api/upload-progress/${jobId}`,
-      token,
-      (event, rawData) => {
-        const data = rawData ? JSON.parse(rawData) : {};
+    const stopWatching = watchUploadJob(jobId, token, (event, data) => {
         if (event === "progress") {
-          setProgress(data.percent);
+          setProgress((p) => Math.max(p, data.percent || 0));
           setMessage(data.message);
           if (data.step === "transcode" || data.step === "upload") setStatus("processing");
         } else if (event === "complete") {
-          streamController.abort();
+          
           void (async () => {
             const { error } = await supabase.from("video_ads").insert({
               title: form.title,
@@ -73,18 +68,10 @@ export function AdsTab({ token }: {token: string;}) {const { t } = useTranslatio
         } else if (event === "error") {
           toast.error(data.message || t("Erreur lors du traitement"));
           setStatus("idle");
-          streamController.abort();
+          
         } else if (event === "close") {
-          streamController.abort();
+          
         }
-      },
-      streamController.signal
-    ).catch((error) => {
-      if (!streamController.signal.aborted) {
-        console.warn("Advertisement progress stream failed:", error);
-        toast.error(t("Connexion de progression interrompue"));
-        setStatus("idle");
-      }
     });
 
     const formData = new FormData();
@@ -107,13 +94,13 @@ export function AdsTab({ token }: {token: string;}) {const { t } = useTranslatio
 
     xhr.onload = () => {
       if (xhr.status !== 200) {
-        streamController.abort();
+        stopWatching();
         toast.error(t("Erreur lors de l'envoi"));
         setStatus("idle");
       }
     };
     xhr.onerror = () => {
-      streamController.abort();
+      stopWatching();
       toast.error(t("Connexion au serveur impossible"));
       setStatus("idle");
     };
