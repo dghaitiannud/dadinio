@@ -79,7 +79,7 @@ const API_BASE = "https://api.haitiannud.com/api";
 /**
  * Suit un job de conversion de façon robuste :
  *  - SSE avec reconnexion automatique (le serveur rejoue le dernier état),
- *  - + polling JSON de secours (/upload-status) toutes les 4 s.
+ *  - + polling JSON de secours (/upload-status) toutes les 10 s.
  * `complete` et `error` ne sont délivrés qu'une seule fois.
  * Retourne une fonction `stop()`.
  */
@@ -144,7 +144,7 @@ export function watchUploadJob(
     } catch {
       /* le SSE ou le prochain tick prendra le relais */
     }
-  }, 4000);
+  }, 10000);
 
   return stop;
 }
