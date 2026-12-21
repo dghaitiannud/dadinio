@@ -108,11 +108,15 @@ function App() {
           <QueryClientProvider client={queryClient}>
             <ScrollToTop /> 
             
-            {/* 🎉 Animation d'anniversaire */}
-            <AnniversaryOverlay />
+            {!isMaintenanceMode && (
+              <>
+                {/* 🎉 Animation d'anniversaire */}
+                <AnniversaryOverlay />
 
-            {/* 🌐 Choix de la langue (s'affiche au 1er lancement) */}
-            <LanguageModal />
+                {/* 🌐 Choix de la langue (s'affiche au 1er lancement) */}
+                <LanguageModal />
+              </>
+            )}
 
             {isMaintenanceMode ? <MaintenanceWindow /> : <Layout>
               <div
