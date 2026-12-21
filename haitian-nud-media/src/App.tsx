@@ -33,8 +33,10 @@ const AdminLive = lazy(() => import("@/pages/admin-live").then(m => ({ default: 
 import { AnniversaryOverlay } from "@/components/anniversary-overlay";
 // 🌐 Modal de choix de langue
 import { LanguageModal } from "@/components/language-modal";
+import { MaintenanceWindow } from "@/components/maintenance-window";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === "true";
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -112,7 +114,7 @@ function App() {
             {/* 🌐 Choix de la langue (s'affiche au 1er lancement) */}
             <LanguageModal />
 
-            <Layout>
+            {isMaintenanceMode ? <MaintenanceWindow /> : <Layout>
               <div
                 key={location}
                 className={`animate-page-fade transition-opacity duration-300 ${
@@ -163,7 +165,7 @@ function App() {
                   </Switch>
                 </Suspense>
               </div>
-            </Layout>
+            </Layout> }
           </QueryClientProvider>
         </AuthProvider>
       </TooltipProvider>
