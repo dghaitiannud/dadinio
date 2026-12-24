@@ -663,6 +663,9 @@
   "downloads.delete": "Efase",
   "live.mute": "Koupe son an",
   "auth.login_success": "Koneksyon an reyisi",
-  "live.unmute": "Mete son an"
-  
+  "live.unmute": "Mete son an",
+  "vip_validation.approved_success": "Resi a valide. Aksè manm aktive pou {{days}} jou.",
+  "vip_validation.rejected_success": "Demann resi a rejte.",
+  "vip_validation.email_delivery_warning": "Aksè a aktive, men imèl konfimasyon an pa t kapab voye. Verifye email_logs.",
+  "vip_validation.error_processing": "Enposib pou trete validasyon resi a."
 }

@@ -666,5 +666,9 @@
     "downloads.delete": "Supprimer",
   "live.mute": "Couper le son",
   "auth.login_success": "Connexion réussie",
-  "live.unmute": "Activer le son"
+  "live.unmute": "Activer le son",
+  "vip_validation.approved_success": "Reçu validé. Accès membre activé pour {{days}} jours.",
+  "vip_validation.rejected_success": "Demande de reçu rejetée.",
+  "vip_validation.email_delivery_warning": "Accès activé, mais l'email de confirmation n'a pas pu être envoyé. Vérifiez les journaux email_logs.",
+  "vip_validation.error_processing": "Impossible de traiter la validation du reçu."
 }

@@ -663,5 +663,9 @@
   "downloads.delete": "Eliminar",
   "live.mute": "Silenciar",
   "auth.login_success": "Inicio de sesión correcto",
-  "live.unmute": "Activar sonido"
+  "live.unmute": "Activar sonido",
+  "vip_validation.approved_success": "Recibo validado. Acceso de miembro activado por {{days}} días.",
+  "vip_validation.rejected_success": "Solicitud de recibo rechazada.",
+  "vip_validation.email_delivery_warning": "Acceso activado, pero no se pudo enviar el correo de confirmación. Revise email_logs.",
+  "vip_validation.error_processing": "No se pudo procesar la validación del recibo."
 }

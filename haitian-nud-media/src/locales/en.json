@@ -663,5 +663,9 @@
   "downloads.delete": "Delete",
   "live.mute": "Mute",
   "auth.login_success": "Login successful",
-  "live.unmute": "Unmute"
+  "live.unmute": "Unmute",
+  "vip_validation.approved_success": "Receipt validated. Membership access activated for {{days}} days.",
+  "vip_validation.rejected_success": "Receipt request rejected.",
+  "vip_validation.email_delivery_warning": "Access activated, but the confirmation email could not be delivered. Check email_logs.",
+  "vip_validation.error_processing": "Unable to process receipt validation."
 }

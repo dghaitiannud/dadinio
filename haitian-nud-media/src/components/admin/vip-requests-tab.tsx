@@ -8,10 +8,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { adminListVipRequests, adminProcessVipRequest, type VipRequest } from "@/lib/supabase-db";import { useTranslation } from "react-i18next";
+import { adminListVipRequests, type VipRequest } from "@/lib/supabase-db";
+import { useTranslation } from "react-i18next";
+
+const API_BASE = "https://api.haitiannud.com";
 
 export function VipRequestsTab({ token }: {token: string;}) {
-  const dateLocale = useDateLocale();const { t } = useTranslation();
+  const dateLocale = useDateLocale();
+  const { t } = useTranslation();
   const [requests, setRequests] = useState<VipRequest[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [selectedDuration, setSelectedDuration] = useState<Record<string, string>>({});
@@ -27,22 +31,41 @@ export function VipRequestsTab({ token }: {token: string;}) {
     setProcessingId(r.id);
     const duration = parseInt(selectedDuration[r.id] || String(r.durationDays || 30), 10);
     try {
-      await adminProcessVipRequest(r.id, r.userId, action, duration);
-      toast.success(action === "approved" ? t("VIP activé ({{days}} jours) !", { days: duration }) : t("Demande rejetée"));
-      try {
-        await fetch("https://api.haitiannud.com/api/push/send", {
+      const response = await fetch(
+        `${API_BASE}/api/admin/vip-requests/${encodeURIComponent(r.id)}/validate`,
+        {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({
-            title: action === "approved" ? "👑 Votre accès VIP est Actif !" : "❌ Reçu VIP non validé",
-            body: action === "approved" ? `Félicitations ! Votre abonnement VIP (${duration} jours) a été validé.` : "Le reçu envoyé a été refusé.",
-            url: "/vip", icon: "/logo.jpg", targetUserId: r.userId
-          })
-        });
-      } catch (pushErr) {console.warn("Échec push:", pushErr);}
+            action,
+            durationDays: duration,
+          }),
+        }
+      );
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.ok !== true) {
+        throw new Error(payload?.error || t("vip_validation.error_processing"));
+      }
+
+      if (action === "approved") {
+        toast.success(t("vip_validation.approved_success", { days: duration }));
+        if (payload?.email?.status === "failed") {
+          toast.warning(t("vip_validation.email_delivery_warning"));
+        }
+      } else {
+        toast.success(t("vip_validation.rejected_success"));
+      }
+
       await loadRequests();
-    } catch (err: any) {toast.error(err?.message || t("Erreur"));} finally
-    {setProcessingId(null);}
+    } catch (err: any) {
+      toast.error(err?.message || t("Erreur"));
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   return (
