@@ -670,5 +670,20 @@
   "vip_validation.approved_success": "Reçu validé. Accès membre activé pour {{days}} jours.",
   "vip_validation.rejected_success": "Demande de reçu rejetée.",
   "vip_validation.email_delivery_warning": "Accès activé, mais l'email de confirmation n'a pas pu être envoyé. Vérifiez les journaux email_logs.",
-  "vip_validation.error_processing": "Impossible de traiter la validation du reçu."
+  "vip_validation.error_processing": "Impossible de traiter la validation du reçu.",
+  "vip_rejection.dialog_title": "Refuser le reçu de paiement",
+  "vip_rejection.reason_label": "Motif obligatoire du refus",
+  "vip_rejection.detail_optional_label": "Précision complémentaire (optionnel)",
+  "vip_rejection.detail_required_label": "Précisez le motif du refus (obligatoire)",
+  "vip_rejection.detail_placeholder": "Ex. : le numéro de transaction est coupé sur la capture.",
+  "vip_rejection.reason_required": "Un motif de refus est obligatoire.",
+  "vip_rejection.cancel": "Annuler",
+  "vip_rejection.confirm": "Confirmer le refus",
+  "vip_rejection.reasons.unreadable_receipt": "Justificatif illisible ou flou",
+  "vip_rejection.reasons.amount_mismatch": "Montant différent du tarif de l'offre",
+  "vip_rejection.reasons.invalid_reference": "Référence de transaction absente ou introuvable",
+  "vip_rejection.reasons.duplicate_receipt": "Justificatif déjà utilisé",
+  "vip_rejection.reasons.wrong_recipient_account": "Mauvais compte destinataire",
+  "vip_rejection.reasons.incomplete_proof": "Justificatif incomplet (date, montant ou référence manquant)",
+  "vip_rejection.reasons.other": "Autre motif"
 }

@@ -667,5 +667,20 @@
   "vip_validation.approved_success": "Receipt validated. Membership access activated for {{days}} days.",
   "vip_validation.rejected_success": "Receipt request rejected.",
   "vip_validation.email_delivery_warning": "Access activated, but the confirmation email could not be delivered. Check email_logs.",
-  "vip_validation.error_processing": "Unable to process receipt validation."
+  "vip_validation.error_processing": "Unable to process receipt validation.",
+  "vip_rejection.dialog_title": "Reject payment receipt",
+  "vip_rejection.reason_label": "Mandatory rejection reason",
+  "vip_rejection.detail_optional_label": "Additional details (optional)",
+  "vip_rejection.detail_required_label": "Specify rejection reason (required)",
+  "vip_rejection.detail_placeholder": "E.g., the transaction ID is cropped in the screenshot.",
+  "vip_rejection.reason_required": "A rejection reason is required.",
+  "vip_rejection.cancel": "Cancel",
+  "vip_rejection.confirm": "Confirm rejection",
+  "vip_rejection.reasons.unreadable_receipt": "Unreadable or blurry receipt",
+  "vip_rejection.reasons.amount_mismatch": "Amount does not match the selected plan",
+  "vip_rejection.reasons.invalid_reference": "Missing or invalid transaction reference",
+  "vip_rejection.reasons.duplicate_receipt": "Receipt already used",
+  "vip_rejection.reasons.wrong_recipient_account": "Incorrect recipient account",
+  "vip_rejection.reasons.incomplete_proof": "Incomplete proof (missing date, amount, or reference)",
+  "vip_rejection.reasons.other": "Other reason"
 }
