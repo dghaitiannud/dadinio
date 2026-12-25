@@ -667,5 +667,20 @@
   "vip_validation.approved_success": "Recibo validado. Acceso de miembro activado por {{days}} días.",
   "vip_validation.rejected_success": "Solicitud de recibo rechazada.",
   "vip_validation.email_delivery_warning": "Acceso activado, pero no se pudo enviar el correo de confirmación. Revise email_logs.",
-  "vip_validation.error_processing": "No se pudo procesar la validación del recibo."
+  "vip_validation.error_processing": "No se pudo procesar la validación del recibo.",
+  "vip_rejection.dialog_title": "Rechazar recibo de pago",
+  "vip_rejection.reason_label": "Motivo obligatorio del rechazo",
+  "vip_rejection.detail_optional_label": "Detalles adicionales (opcional)",
+  "vip_rejection.detail_required_label": "Especifique el motivo del rechazo (obligatorio)",
+  "vip_rejection.detail_placeholder": "Ej.: el número de transacción aparece recortado en la captura.",
+  "vip_rejection.reason_required": "Es obligatorio indicar un motivo de rechazo.",
+  "vip_rejection.cancel": "Cancelar",
+  "vip_rejection.confirm": "Confirmar rechazo",
+  "vip_rejection.reasons.unreadable_receipt": "Comprobante ilegible o borroso",
+  "vip_rejection.reasons.amount_mismatch": "El importe no coincide con el plan seleccionado",
+  "vip_rejection.reasons.invalid_reference": "Referencia de transacción ausente o no encontrada",
+  "vip_rejection.reasons.duplicate_receipt": "Comprobante ya utilizado",
+  "vip_rejection.reasons.wrong_recipient_account": "Cuenta destinataria incorrecta",
+  "vip_rejection.reasons.incomplete_proof": "Comprobante incompleto (falta fecha, importe o referencia)",
+  "vip_rejection.reasons.other": "Otro motivo"
 }

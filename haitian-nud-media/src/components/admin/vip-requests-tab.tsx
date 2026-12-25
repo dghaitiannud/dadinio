@@ -13,12 +13,27 @@ import { useTranslation } from "react-i18next";
 
 const API_BASE = "https://api.haitiannud.com";
 
+const REJECTION_REASON_CODES = [
+  "unreadable_receipt",
+  "amount_mismatch",
+  "invalid_reference",
+  "duplicate_receipt",
+  "wrong_recipient_account",
+  "incomplete_proof",
+  "other",
+] as const;
+
+type RejectionReasonCode = (typeof REJECTION_REASON_CODES)[number];
+
 export function VipRequestsTab({ token }: {token: string;}) {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
   const [requests, setRequests] = useState<VipRequest[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [selectedDuration, setSelectedDuration] = useState<Record<string, string>>({});
+  const [rejectTarget, setRejectTarget] = useState<VipRequest | null>(null);
+  const [rejectReasonCode, setRejectReasonCode] = useState<RejectionReasonCode>("unreadable_receipt");
+  const [rejectReasonText, setRejectReasonText] = useState("");
 
   useEffect(() => {loadRequests();}, []);
 
@@ -27,7 +42,32 @@ export function VipRequestsTab({ token }: {token: string;}) {
     catch (err) {toast.error(t("Impossible de charger les reçus VIP"));}
   };
 
-  const handleAction = async (r: VipRequest, action: "approved" | "rejected") => {
+  const openRejectDialog = (r: VipRequest) => {
+    setRejectTarget(r);
+    setRejectReasonCode("unreadable_receipt");
+    setRejectReasonText("");
+  };
+
+  const closeRejectDialog = () => {
+    if (processingId) return;
+    setRejectTarget(null);
+    setRejectReasonText("");
+  };
+
+  const handleAction = async (
+    r: VipRequest,
+    action: "approved" | "rejected",
+    rejection?: { reasonCode: RejectionReasonCode; reasonText?: string }
+  ) => {
+    if (action === "rejected") {
+      const code = rejection?.reasonCode;
+      const detail = rejection?.reasonText?.trim() || "";
+      if (!code || (code === "other" && !detail)) {
+        toast.error(t("vip_rejection.reason_required"));
+        return;
+      }
+    }
+
     setProcessingId(r.id);
     const duration = parseInt(selectedDuration[r.id] || String(r.durationDays || 30), 10);
     try {
@@ -42,6 +82,14 @@ export function VipRequestsTab({ token }: {token: string;}) {
           body: JSON.stringify({
             action,
             durationDays: duration,
+            ...(action === "rejected" && rejection
+              ? {
+                  reasonCode: rejection.reasonCode,
+                  ...(rejection.reasonText?.trim()
+                    ? { reasonText: rejection.reasonText.trim() }
+                    : {}),
+                }
+              : {}),
           }),
         }
       );
@@ -53,11 +101,14 @@ export function VipRequestsTab({ token }: {token: string;}) {
 
       if (action === "approved") {
         toast.success(t("vip_validation.approved_success", { days: duration }));
-        if (payload?.email?.status === "failed") {
-          toast.warning(t("vip_validation.email_delivery_warning"));
-        }
       } else {
         toast.success(t("vip_validation.rejected_success"));
+        setRejectTarget(null);
+        setRejectReasonText("");
+      }
+
+      if (payload?.email?.status === "failed") {
+        toast.warning(t("vip_validation.email_delivery_warning"));
       }
 
       await loadRequests();
@@ -67,6 +118,12 @@ export function VipRequestsTab({ token }: {token: string;}) {
       setProcessingId(null);
     }
   };
+
+  const canConfirmReject =
+    Boolean(rejectTarget) &&
+    Boolean(rejectReasonCode) &&
+    (rejectReasonCode !== "other" || rejectReasonText.trim().length > 0) &&
+    processingId === null;
 
   return (
     <Card className="bg-card">
@@ -106,7 +163,7 @@ export function VipRequestsTab({ token }: {token: string;}) {
                   {r.status === 'pending' ?
                 <div className="flex gap-2 justify-end">
                       <Button size="sm" variant="outline" className="h-8 border-emerald-500 text-emerald-500" disabled={processingId === r.id} onClick={() => handleAction(r, 'approved')}><Check className="h-3 w-3" /></Button>
-                      <Button size="sm" variant="outline" className="h-8 border-destructive text-destructive" disabled={processingId === r.id} onClick={() => handleAction(r, 'rejected')}><X className="h-3 w-3" /></Button>
+                      <Button size="sm" variant="outline" className="h-8 border-destructive text-destructive" disabled={processingId === r.id} onClick={() => openRejectDialog(r)}><X className="h-3 w-3" /></Button>
                     </div> :
                 <span className="text-xs text-muted-foreground">{t("Traité")}</span>}
                 </TableCell>
@@ -114,6 +171,80 @@ export function VipRequestsTab({ token }: {token: string;}) {
             )}
           </TableBody>
         </Table>
+
+        <Dialog open={Boolean(rejectTarget)} onOpenChange={(open) => { if (!open) closeRejectDialog(); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t("vip_rejection.dialog_title")}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              {rejectTarget && (
+                <p className="text-xs text-muted-foreground">
+                  {rejectTarget.userEmail} — {rejectTarget.planName}
+                </p>
+              )}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  {t("vip_rejection.reason_label")}
+                </label>
+                <Select
+                  value={rejectReasonCode}
+                  onValueChange={(val) => setRejectReasonCode(val as RejectionReasonCode)}
+                >
+                  <SelectTrigger className="w-full text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REJECTION_REASON_CODES.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {t(`vip_rejection.reasons.${code}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  {rejectReasonCode === "other"
+                    ? t("vip_rejection.detail_required_label")
+                    : t("vip_rejection.detail_optional_label")}
+                </label>
+                <textarea
+                  value={rejectReasonText}
+                  onChange={(e) => setRejectReasonText(e.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder={t("vip_rejection.detail_placeholder")}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeRejectDialog}
+                  disabled={processingId !== null}
+                >
+                  {t("vip_rejection.cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={!canConfirmReject}
+                  onClick={() => {
+                    if (!rejectTarget) return;
+                    handleAction(rejectTarget, "rejected", {
+                      reasonCode: rejectReasonCode,
+                      reasonText: rejectReasonText,
+                    });
+                  }}
+                >
+                  {t("vip_rejection.confirm")}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>);
 
