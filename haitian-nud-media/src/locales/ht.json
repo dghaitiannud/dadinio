@@ -682,5 +682,12 @@
   "vip_rejection.reasons.duplicate_receipt": "Resi sa a deja itilize",
   "vip_rejection.reasons.wrong_recipient_account": "Move kont destinasyon",
   "vip_rejection.reasons.incomplete_proof": "Prèv la pa konplè (dat, montan oswa referans manke)",
-  "vip_rejection.reasons.other": "Lòt rezon"
+  "vip_rejection.reasons.other": "Lòt rezon",
+  "account.newsletter_section": "Nouvote pa imèl",
+  "account.newsletter_toggle_label": "Resevwa nouvote yo pa imèl",
+  "account.newsletter_subscribed_desc": "Ou resevwa nouvote platfòm nan an tout diskresyon (dezabònman nan yon sèl klik).",
+  "account.newsletter_unsubscribed_desc": "Aktive opsyon sa a pou resevwa nouvote yo pa imèl.",
+  "account.newsletter_subscribed_toast": "Enskripsyon pou nouvote pa imèl aktive.",
+  "account.newsletter_unsubscribed_toast": "Dezabònman an anrejistre.",
+  "account.newsletter_error_toast": "Enposib pou mete preferans imèl ou a ajou."
 }
