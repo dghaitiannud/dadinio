@@ -682,5 +682,12 @@
   "vip_rejection.reasons.duplicate_receipt": "Receipt already used",
   "vip_rejection.reasons.wrong_recipient_account": "Incorrect recipient account",
   "vip_rejection.reasons.incomplete_proof": "Incomplete proof (missing date, amount, or reference)",
-  "vip_rejection.reasons.other": "Other reason"
+  "vip_rejection.reasons.other": "Other reason",
+  "account.newsletter_section": "Newsletter",
+  "account.newsletter_toggle_label": "Receive updates by email",
+  "account.newsletter_subscribed_desc": "You receive discreet platform updates (one-click unsubscribe anytime).",
+  "account.newsletter_unsubscribed_desc": "Enable this option to receive platform updates by email.",
+  "account.newsletter_subscribed_toast": "Email newsletter subscription enabled.",
+  "account.newsletter_unsubscribed_toast": "Unsubscribed from the email newsletter.",
+  "account.newsletter_error_toast": "Unable to update your email preference."
 }

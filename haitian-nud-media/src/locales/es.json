@@ -682,5 +682,12 @@
   "vip_rejection.reasons.duplicate_receipt": "Comprobante ya utilizado",
   "vip_rejection.reasons.wrong_recipient_account": "Cuenta destinataria incorrecta",
   "vip_rejection.reasons.incomplete_proof": "Comprobante incompleto (falta fecha, importe o referencia)",
-  "vip_rejection.reasons.other": "Otro motivo"
+  "vip_rejection.reasons.other": "Otro motivo",
+  "account.newsletter_section": "Boletín por correo",
+  "account.newsletter_toggle_label": "Recibir novedades por correo electrónico",
+  "account.newsletter_subscribed_desc": "Recibe novedades discretas de la plataforma (cancelación en un clic).",
+  "account.newsletter_unsubscribed_desc": "Active esta opción para recibir novedades por correo electrónico.",
+  "account.newsletter_subscribed_toast": "Suscripción al boletín activada.",
+  "account.newsletter_unsubscribed_toast": "Cancelación de suscripción registrada.",
+  "account.newsletter_error_toast": "No se pudo actualizar su preferencia de correo."
 }

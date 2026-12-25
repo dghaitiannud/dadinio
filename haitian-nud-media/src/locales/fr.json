@@ -685,5 +685,12 @@
   "vip_rejection.reasons.duplicate_receipt": "Justificatif déjà utilisé",
   "vip_rejection.reasons.wrong_recipient_account": "Mauvais compte destinataire",
   "vip_rejection.reasons.incomplete_proof": "Justificatif incomplet (date, montant ou référence manquant)",
-  "vip_rejection.reasons.other": "Autre motif"
+  "vip_rejection.reasons.other": "Autre motif",
+  "account.newsletter_section": "Newsletter",
+  "account.newsletter_toggle_label": "Recevoir les nouveautés par email",
+  "account.newsletter_subscribed_desc": "Vous recevez les actualités discrètes de la plateforme (désinscription en un clic).",
+  "account.newsletter_unsubscribed_desc": "Activez cette option pour recevoir les nouveautés par email.",
+  "account.newsletter_subscribed_toast": "Inscription à la newsletter activée.",
+  "account.newsletter_unsubscribed_toast": "Désinscription de la newsletter enregistrée.",
+  "account.newsletter_error_toast": "Impossible de mettre à jour votre préférence email."
 }

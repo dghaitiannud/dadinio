@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { Shield, Star, LogOut, Share2, Copy, Check, BellOff, BellRing, Trash2, Radio } from "lucide-react";
+import { Shield, Star, LogOut, Share2, Copy, Check, BellOff, BellRing, Trash2, Radio, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { getWatchHistory, clearWatchHistory, type WatchEntry } from "@/lib/local-store";
 import { listMyTickets, createTicket, type SupportTicket } from "@/lib/supabase-db";
@@ -22,10 +22,12 @@ import { supabase, LIVE_ADMIN_EMAIL } from "@/lib/supabase";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { cn } from "@/lib/utils";
 
+const NEWSLETTER_API_BASE = "https://api.haitiannud.com";
+
 export function Account() {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
-  const { isSignedIn, appUser, signOut, isAdmin, refreshUser } = useAuth();
+  const { isSignedIn, appUser, session, signOut, isAdmin, refreshUser } = useAuth();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
   const [subject, setSubject] = useState("");
@@ -314,6 +316,11 @@ export function Account() {
           </div>
 
           <div>
+            <h2 className={groupTitle}>{t("account.newsletter_section")}</h2>
+            <NewsletterCard accessToken={session?.access_token} />
+          </div>
+
+          <div>
             <h2 className={groupTitle}>{t("Application Mobile")}</h2>
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="mb-4 text-sm text-muted-foreground">
@@ -479,6 +486,117 @@ function PushNotificationCard({ userId }: { userId?: string }) {
             {t("Autorisez les notifications dans les réglages de votre navigateur.")}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function NewsletterCard({ accessToken }: { accessToken?: string }) {
+  const { t, i18n } = useTranslation();
+  const [subscribed, setSubscribed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!accessToken) {
+      setLoaded(true);
+      return;
+    }
+
+    fetch(`${NEWSLETTER_API_BASE}/api/newsletter/status`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (data?.ok === true) {
+          setSubscribed(data.subscribed === true);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
+  const handleToggle = async (nextChecked: boolean) => {
+    if (!accessToken || saving) return;
+    setSaving(true);
+    try {
+      const endpoint = nextChecked
+        ? `${NEWSLETTER_API_BASE}/api/newsletter/subscribe`
+        : `${NEWSLETTER_API_BASE}/api/newsletter/unsubscribe`;
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(
+          nextChecked
+            ? {
+                locale: (i18n.language || "fr").split("-")[0],
+                source: "account",
+              }
+            : {}
+        ),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.ok !== true) {
+        throw new Error(payload?.error || t("account.newsletter_error_toast"));
+      }
+
+      setSubscribed(nextChecked);
+      toast.success(
+        nextChecked
+          ? t("account.newsletter_subscribed_toast")
+          : t("account.newsletter_unsubscribed_toast")
+      );
+    } catch (err: any) {
+      toast.error(err?.message || t("account.newsletter_error_toast"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Mail
+            className={cn(
+              "h-4 w-4 shrink-0",
+              subscribed ? "text-amber-500" : "text-muted-foreground"
+            )}
+          />
+          <div>
+            <div className="text-sm font-medium">
+              {t("account.newsletter_toggle_label")}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {subscribed
+                ? t("account.newsletter_subscribed_desc")
+                : t("account.newsletter_unsubscribed_desc")}
+            </div>
+          </div>
+        </div>
+        <Switch
+          checked={subscribed}
+          onCheckedChange={handleToggle}
+          disabled={!loaded || saving || !accessToken}
+          aria-label={t("account.newsletter_toggle_label")}
+        />
       </div>
     </div>
   );
