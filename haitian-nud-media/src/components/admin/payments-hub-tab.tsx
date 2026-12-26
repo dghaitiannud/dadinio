@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
-import { CreditCard, Receipt, RefreshCw, Search } from "lucide-react";
+import { CreditCard, Download, Receipt, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { VipRequestsTab } from "./vip-requests-tab";
+import { downloadAdminExport, type AdminExportFormat } from "./admin-export";
 
 const API_BASE = "https://api.haitiannud.com";
 
@@ -54,6 +55,7 @@ export function PaymentsHubTab({ token }: { token: string }) {
   const [summary, setSummary] = useState({ totalCount: 0, completedCount: 0, completedAmountHtg: 0 });
   const [loading, setLoading] = useState(false);
   const [reconciling, setReconciling] = useState(false);
+  const [exporting, setExporting] = useState<AdminExportFormat | null>(null);
 
   const loadTransactions = async () => {
     if (!token) return;
@@ -114,6 +116,23 @@ export function PaymentsHubTab({ token }: { token: string }) {
     }
   };
 
+  const handleExport = async (fmt: AdminExportFormat) => {
+    if (!token || exporting) return;
+    setExporting(fmt);
+    try {
+      await downloadAdminExport(token, {
+        dataset: view === "receipts" ? "vip_requests" : "payments",
+        format: fmt,
+        status: view === "tranzak" ? statusFilter : undefined,
+      });
+      toast.success(t("admin.export_success"));
+    } catch (err: any) {
+      toast.error(err?.message || t("admin.export_error"));
+    } finally {
+      setExporting(null);
+    }
+  };
+
   useEffect(() => {
     if (view === "tranzak") {
       loadTransactions();
@@ -122,25 +141,50 @@ export function PaymentsHubTab({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="inline-flex rounded-full bg-muted p-1">
-        <button
-          type="button"
-          onClick={() => setView("receipts")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-            view === "receipts" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Receipt className="h-4 w-4" /> {t("admin.payments_manual_receipts")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("tranzak")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-            view === "tranzak" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <CreditCard className="h-4 w-4" /> {t("admin.payments_auto_tranzak")}
-        </button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex w-fit rounded-full bg-muted p-1">
+          <button
+            type="button"
+            onClick={() => setView("receipts")}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              view === "receipts" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Receipt className="h-4 w-4" /> {t("admin.payments_manual_receipts")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("tranzak")}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              view === "tranzak" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <CreditCard className="h-4 w-4" /> {t("admin.payments_auto_tranzak")}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport("csv")}
+            disabled={exporting !== null}
+            className="rounded-full"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            {t("admin.export_csv")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport("json")}
+            disabled={exporting !== null}
+            className="rounded-full"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            {t("admin.export_json")}
+          </Button>
+        </div>
       </div>
 
       {view === "receipts" ? (

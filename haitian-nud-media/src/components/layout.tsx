@@ -108,6 +108,82 @@ function NotificationWarningBanner() {const { t } = useTranslation();
 
 }
 
+function DeviceLimitOverlay() {
+  const { t } = useTranslation();
+  const { deviceLimitState, takeoverDevice, signOut } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  if (!deviceLimitState) return null;
+
+  const handleTakeover = async () => {
+    setBusy(true);
+    try {
+      const ok = await takeoverDevice();
+      if (ok) {
+        toast.success(t("devices.takeover_success"));
+      } else {
+        toast.error(t("Erreur"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <h2 className="font-serif text-xl font-semibold text-foreground">
+          {t("devices.limit_title")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("devices.limit_desc", { limit: deviceLimitState.limit })}
+        </p>
+
+        {deviceLimitState.activeDevices.length > 0 && (
+          <div className="divide-y divide-border rounded-xl border border-border bg-muted/30">
+            {deviceLimitState.activeDevices.map((d) => (
+              <div key={d.deviceId} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
+                <span className="font-medium text-foreground">{d.deviceName}</span>
+                <span className="uppercase text-muted-foreground">{d.deviceType}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 pt-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleTakeover}
+            className="h-10 w-full rounded-full bg-amber-400 px-4 text-sm font-semibold text-black transition-colors hover:bg-amber-300 disabled:opacity-50"
+          >
+            {t("devices.takeover_btn")}
+          </button>
+          {!deviceLimitState.isVip && (
+            <Link
+              href="/plans"
+              className="flex h-10 w-full items-center justify-center rounded-full border border-border text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              {t("devices.upgrade_multi_device")}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="h-9 w-full text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t("nav.logout")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Layout({ children }: LayoutProps) {
   const { appUser } = useAuth();
 
@@ -115,6 +191,7 @@ export function Layout({ children }: LayoutProps) {
     <div className="min-h-[100dvh] flex flex-col bg-background text-foreground">
       <GlobalAnnouncementBanner />
       <NotificationWarningBanner />
+      <DeviceLimitOverlay />
       
       <AgeGate />
       <Header />

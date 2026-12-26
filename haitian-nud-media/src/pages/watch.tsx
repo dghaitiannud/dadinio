@@ -9,13 +9,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { AlertCircle, Lock, Star, Download, Heart, Share2, Copy, Loader2, WifiOff } from "lucide-react";
+import { AlertCircle, Lock, Star, Download, Heart, Share2, Copy, Loader2, WifiOff, Bookmark } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { HybridVideoPlayer } from "@/components/player/hybrid-video-player";
 import { CommentsSection } from "@/components/watch/comments-section";
 import { RelatedVideos } from "@/components/watch/related-videos";
 import { downloadAndSaveVideo, listOfflineVideos } from "@/lib/offline-store";
+import {
+  fetchSyncedFavorites,
+  recordSyncedWatchHistory,
+  toggleSyncedFavorite,
+} from "@/lib/cloud-library";
 
 const API_BASE_URL = "https://api.haitiannud.com";
 
@@ -69,6 +74,15 @@ export function Watch() {
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false);
+  const [favoritePending, setFavoritePending] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    void fetchSyncedFavorites(session?.access_token).then((list) => {
+      setIsFavorited(list.some((item) => item.id === id));
+    });
+  }, [id, session?.access_token]);
 
   useEffect(() => {
     if (!id) return;
@@ -84,8 +98,9 @@ export function Watch() {
           setLikesCount((v as any).likes_count || Math.floor(v.views * 0.12) || 0);
           registerView(id);
           if (user?.id) {
-            import("@/lib/local-store").then(({ pushWatchHistory }) =>
-            pushWatchHistory({ id, title: v.title, thumbnailUrl: v.thumbnailUrl })
+            void recordSyncedWatchHistory(
+              { id, title: v.title, thumbnailUrl: v.thumbnailUrl },
+              session?.access_token
             );
           }
           getVideos({ category: v.category }).
@@ -439,6 +454,34 @@ export function Watch() {
                 )}
               />
               {likesCount > 0 ? likesCount.toLocaleString(i18n.language) : t("J'aime")}
+            </Button>
+
+            <Button
+              variant="ghost"
+              disabled={favoritePending || !video}
+              aria-pressed={isFavorited}
+              onClick={async () => {
+                if (!video) return;
+                if (!isSignedIn) {
+                  toast.error(t("watch.login_for_favorites"));
+                  return;
+                }
+                setFavoritePending(true);
+                try {
+                  const next = await toggleSyncedFavorite(
+                    { id: video.id, title: video.title, thumbnailUrl: video.thumbnailUrl },
+                    session?.access_token
+                  );
+                  setIsFavorited(next);
+                  toast.success(next ? t("watch.favorite_added") : t("account.favorite_removed"));
+                } finally {
+                  setFavoritePending(false);
+                }
+              }}
+              className={cn(pill, isFavorited && "text-amber-500")}
+            >
+              <Bookmark className={cn("mr-2 h-4 w-4", isFavorited && "fill-amber-500 text-amber-500")} />
+              {isFavorited ? t("watch.favorited") : t("watch.favorite")}
             </Button>
 
             <Button variant="ghost" onClick={handleShare} className={pill}>

@@ -222,9 +222,12 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         const hls = new Hls({
           enableWorker: true,
           lowLatencyMode: true,
-          backBufferLength: isVip ? 60 : 30,
-          maxBufferLength: isVip ? 60 : 20,
-          maxMaxBufferLength: isVip ? 120 : 40,
+          backBufferLength: isVip ? 90 : 30,
+          maxBufferLength: isVip ? 90 : 20,
+          maxMaxBufferLength: isVip ? 180 : 40,
+          abrEwmaDefaultEstimate: isVip ? 5_000_000 : 800_000,
+          fragLoadingMaxRetry: isVip ? 6 : 3,
+          startLevel: isVip ? -1 : 0,
         });
         hlsRef.current = hls;
 
@@ -386,6 +389,7 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
     <div className="relative w-full h-full bg-black flex items-center justify-center select-none rounded-xl">
       {currentAd &&
       <AdOverlay
+        adId={currentAd.id}
         adUrl={currentAd.adVideoUrl}
         clickUrl={currentAd.clickUrl}
         skipAfter={currentAd.skipAfter}
