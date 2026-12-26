@@ -390,12 +390,34 @@ export function Home() {
               <X className="h-5 w-5" /> {t("Fermer")}
             </button>
             <img
-              src={selectedPhoto.imageUrl || (selectedPhoto as any).image_url}
+              src={(() => {
+                const rawUrl = selectedPhoto.imageUrl || (selectedPhoto as any).image_url || "";
+                if (isUserVip || !rawUrl) return rawUrl;
+                return `https://api.haitiannud.com/api/proxy/photo?url=${encodeURIComponent(rawUrl)}&quality=sd`;
+              })()}
               alt={selectedPhoto.title}
               className="max-h-[78vh] max-w-full rounded-xl object-contain shadow-2xl"
             />
             <div className="mt-4 text-center text-white">
-              <h3 className="text-lg font-semibold">{selectedPhoto.title}</h3>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <h3 className="text-lg font-semibold">{selectedPhoto.title}</h3>
+                {isUserVip ? (
+                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-black">
+                    Full HD
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPhoto(null);
+                      setLocation("/plans");
+                    }}
+                    className="rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 transition-colors hover:bg-amber-400/25"
+                  >
+                    SD · {t("photos.upgrade_full_hd")}
+                  </button>
+                )}
+              </div>
               <p className="mt-1 flex items-center justify-center gap-3 text-sm text-white/70">
                 <span>{selectedPhoto.category}</span>
                 <span className="flex items-center gap-1">

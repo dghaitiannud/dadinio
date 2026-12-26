@@ -12,15 +12,27 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { Shield, Star, LogOut, Share2, Copy, Check, BellOff, BellRing, Trash2, Radio, Mail, ArrowUpRight } from "lucide-react";
+import { Shield, Star, LogOut, BellOff, BellRing, Trash2, Radio, Mail, ArrowUpRight, Bookmark } from "lucide-react";
 import { toast } from "sonner";
-import { getWatchHistory, clearWatchHistory, type WatchEntry } from "@/lib/local-store";
+import { type WatchEntry } from "@/lib/local-store";
+import {
+  clearSyncedWatchHistory,
+  fetchSyncedFavorites,
+  fetchSyncedWatchHistory,
+  toggleSyncedFavorite,
+  type FavoriteEntry,
+} from "@/lib/cloud-library";
 import { listMyTickets, createTicket, type SupportTicket } from "@/lib/supabase-db";
 import { useSiteSettings } from "@/lib/site-settings";
 import { PwaInstallButton } from "@/components/pwa-install";
 import { isPushSupported, getPushPermission, subscribeToPush, unsubscribeFromPush, getCurrentSubscription, type PushPermission } from "@/lib/push-notifications";
 import { supabase, LIVE_ADMIN_EMAIL } from "@/lib/supabase";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import {
+  ActiveDevicesCard,
+  FriendProfileCard,
+  ReferralStatsCard,
+} from "@/components/account/vip-features-cards";
 import { cn } from "@/lib/utils";
 
 const NEWSLETTER_API_BASE = "https://api.haitiannud.com";
@@ -28,7 +40,7 @@ const NEWSLETTER_API_BASE = "https://api.haitiannud.com";
 export function Account() {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
-  const { isSignedIn, appUser, session, signOut, isAdmin, isVip, refreshUser } = useAuth();
+  const { isSignedIn, appUser, session, signOut, isAdmin, isVip, hasSharedVip, refreshUser } = useAuth();
   const { settings } = useSiteSettings();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
@@ -36,13 +48,14 @@ export function Account() {
   const [message, setMessage] = useState("");
   const [ticketPending, setTicketPending] = useState(false);
   const [history, setHistory] = useState<WatchEntry[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteEntry[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [savingName, setSavingName] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    setHistory(getWatchHistory());
-  }, []);
+    void fetchSyncedWatchHistory(session?.access_token).then(setHistory);
+    void fetchSyncedFavorites(session?.access_token).then(setFavorites);
+  }, [session?.access_token]);
 
   useEffect(() => {
     if (appUser?.displayName) setDisplayName(appUser.displayName);
@@ -83,30 +96,9 @@ export function Account() {
   const referralBase = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/g, "")}`;
   const referralLink = appUser?.id ? `${referralBase}/?ref=${appUser.id}` : referralBase;
 
-  const copyReferral = async () => {
-    try {
-      await navigator.clipboard.writeText(referralLink);
-      setCopied(true);
-      toast.success(t("Lien copié"));
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error(t("Impossible de copier"));
-    }
-  };
-
-  const shareReferral = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Haïtien Nud Média",
-          text: "Rejoins-moi sur HAITIAN NUD MEDIA",
-          url: referralLink
-        });
-      } catch {}
-    } else {
-      copyReferral();
-    }
-  };
+  const hasPendingFriendInvite =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("friend_invite");
 
   const saveDisplayName = async () => {
     if (!displayName.trim() || !appUser?.id) return;
@@ -185,6 +177,26 @@ export function Account() {
         </Button>
       </header>
 
+      {!isVip && appUser?.vipDowngradedReason && (
+        <div
+          role="status"
+          className="mt-6 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm"
+        >
+          <div className="font-semibold text-foreground">
+            {t("account.vip_downgraded_title")}
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("account.vip_downgraded_reason_label")}{" "}
+            <span className="font-medium text-foreground">{appUser.vipDowngradedReason}</span>
+          </p>
+          {appUser.vipDowngradedAt && (
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {format(new Date(appUser.vipDowngradedAt), "dd/MM/yyyy HH:mm")}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Abonnement : le bloc principal de la page */}
       <section
         className={cn(
@@ -231,23 +243,27 @@ export function Account() {
         )}
       </section>
 
-      <Tabs defaultValue="history" className="mt-10 w-full">
+      <Tabs defaultValue={hasPendingFriendInvite ? "settings" : "history"} className="mt-10 w-full">
         <div className="-mx-5 overflow-x-auto px-5 no-scrollbar">
           <TabsList className="h-auto w-max gap-1 rounded-full bg-muted p-1">
             <TabsTrigger value="history" className={tabClass}>{t("account.history")}</TabsTrigger>
+            <TabsTrigger value="favorites" className={tabClass}>{t("account.favorites")}</TabsTrigger>
             <TabsTrigger value="settings" className={tabClass}>{t("account.settings")}</TabsTrigger>
             <TabsTrigger value="support" className={tabClass}>{t("account.support")}</TabsTrigger>
           </TabsList>
         </div>
 
-        {/* Historique */}
+        {/* Historique synchronisé */}
         <TabsContent value="history" className="mt-8">
           <div className="mb-3 flex items-center justify-between px-1">
             <h2 className="text-sm font-semibold text-muted-foreground">{t("Historique de lecture")}</h2>
             {history.length > 0 && (
               <button
                 type="button"
-                onClick={() => { clearWatchHistory(); setHistory([]); }}
+                onClick={async () => {
+                  await clearSyncedWatchHistory(session?.access_token);
+                  setHistory([]);
+                }}
                 className="inline-flex items-center gap-1.5 text-sm text-destructive hover:underline"
               >
                 <Trash2 className="h-3.5 w-3.5" /> {t("Vider")}
@@ -279,6 +295,50 @@ export function Account() {
           )}
         </TabsContent>
 
+        {/* Favoris synchronisés */}
+        <TabsContent value="favorites" className="mt-8">
+          <div className="mb-3 flex items-center justify-between px-1">
+            <h2 className="text-sm font-semibold text-muted-foreground">{t("account.favorites_title")}</h2>
+          </div>
+          {favorites.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border py-14 text-center text-sm text-muted-foreground">
+              {t("account.favorites_empty")}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {favorites.map((fav) => (
+                <div
+                  key={fav.id}
+                  className="flex items-center gap-3 rounded-2xl border border-border p-2.5 transition-colors hover:border-foreground/30"
+                >
+                  <Link href={`/watch/${fav.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    <img src={fav.thumbnailUrl} alt="" className="h-14 w-24 shrink-0 rounded-lg bg-muted object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <div className="line-clamp-1 text-sm font-medium">{fav.title}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {format(new Date(fav.savedAt), t("date.datetime"), { locale: dateLocale })}
+                      </div>
+                    </div>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      await toggleSyncedFavorite(fav, session?.access_token);
+                      setFavorites((prev) => prev.filter((item) => item.id !== fav.id));
+                      toast.success(t("account.favorite_removed"));
+                    }}
+                    aria-label={t("account.favorite_remove")}
+                    className="h-8 w-8 shrink-0 rounded-full p-0 text-muted-foreground hover:text-destructive"
+                  >
+                    <Bookmark className="h-4 w-4 fill-current" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
         {/* Réglages */}
         <TabsContent value="settings" className="mt-8 space-y-9">
           <div>
@@ -299,7 +359,22 @@ export function Account() {
                 <Label className="w-32 shrink-0 text-sm text-muted-foreground">{t("account.email")}</Label>
                 <span className="truncate text-sm">{appUser?.email}</span>
               </div>
+              {hasSharedVip && (
+                <div className="flex flex-col gap-1 px-5 py-3 text-xs text-emerald-500">
+                  {t("account.friend_shared_active_title")}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div>
+            <h2 className={groupTitle}>{t("account.friend_section_title")}</h2>
+            <FriendProfileCard accessToken={session?.access_token} />
+          </div>
+
+          <div>
+            <h2 className={groupTitle}>{t("devices.section_title")}</h2>
+            <ActiveDevicesCard accessToken={session?.access_token} />
           </div>
 
           <div>
@@ -332,25 +407,10 @@ export function Account() {
             </div>
           </div>
 
-          {!isVip && (
-            <div>
-              <h2 className={groupTitle}>{t("Parrainez vos proches")}</h2>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <p className="mb-4 text-sm text-muted-foreground">
-                  {t("Partagez Haïtien Nud Média avec vos amis pour leur faire découvrir la plateforme.")}
-                </p>
-                <div className="flex gap-2">
-                  <Input value={referralLink} readOnly className="h-10 bg-background font-mono text-xs" />
-                  <Button variant="outline" onClick={copyReferral} aria-label={t("Lien copié")} className="h-10 w-10 shrink-0 rounded-full p-0">
-                    {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-                  </Button>
-                </div>
-                <Button onClick={shareReferral} variant="secondary" className="mt-3 h-10 w-full rounded-full">
-                  <Share2 className="mr-2 h-4 w-4" /> {t("Partager le lien")}
-                </Button>
-              </div>
-            </div>
-          )}
+          <div>
+            <h2 className={groupTitle}>{t("Parrainez vos proches")}</h2>
+            <ReferralStatsCard accessToken={session?.access_token} referralLink={referralLink} />
+          </div>
         </TabsContent>
 
         {/* Support */}

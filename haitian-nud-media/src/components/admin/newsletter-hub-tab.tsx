@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Bell, Loader2, Mail, RefreshCw, Send, Ticket } from "lucide-react";
+import { Bell, Download, Loader2, Mail, RefreshCw, Send, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertsTab } from "./alerts-tab";
 import { TicketsTab } from "./tickets-tab";
+import { downloadAdminExport, type AdminExportFormat } from "./admin-export";
 
 const API_BASE = "https://api.haitiannud.com";
 
@@ -48,6 +49,20 @@ export function NewsletterHubTab({
   const [ctaUrl, setCtaUrl] = useState("https://www.haitiannud.com/account");
   const [testEmail, setTestEmail] = useState("");
   const [sending, setSending] = useState(false);
+  const [exporting, setExporting] = useState<AdminExportFormat | null>(null);
+
+  const handleExportNewsletter = async (fmt: AdminExportFormat) => {
+    if (!token || exporting) return;
+    setExporting(fmt);
+    try {
+      await downloadAdminExport(token, { dataset: "newsletter", format: fmt });
+      toast.success(t("admin.export_success"));
+    } catch (err: any) {
+      toast.error(err?.message || t("admin.export_error"));
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const loadStats = async () => {
     if (!token) return;
@@ -213,15 +228,37 @@ export function NewsletterHubTab({
           </div>
 
           <Card className="bg-card">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">{t("admin.newsletter_composer_title")}</CardTitle>
                 <CardDescription>{t("admin.newsletter_composer_desc")}</CardDescription>
               </div>
-              <Button variant="outline" size="sm" onClick={loadStats} disabled={loadingStats} className="rounded-full">
-                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loadingStats ? "animate-spin" : ""}`} />
-                {t("Actualiser")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportNewsletter("csv")}
+                  disabled={exporting !== null}
+                  className="rounded-full"
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  {t("admin.export_csv")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportNewsletter("json")}
+                  disabled={exporting !== null}
+                  className="rounded-full"
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  {t("admin.export_json")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={loadStats} disabled={loadingStats} className="rounded-full">
+                  <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loadingStats ? "animate-spin" : ""}`} />
+                  {t("Actualiser")}
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="space-y-4">

@@ -108,6 +108,28 @@ export async function deleteOfflineVideo(id: string): Promise<void> {
   });
 }
 
+export async function clearAllOfflineVideos(): Promise<number> {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      const countReq = store.count();
+      let deletedCount = 0;
+      countReq.onsuccess = () => {
+        deletedCount = countReq.result || 0;
+        const clearReq = store.clear();
+        clearReq.onsuccess = () => resolve(deletedCount);
+        clearReq.onerror = () => reject(clearReq.error);
+      };
+      countReq.onerror = () => reject(countReq.error);
+      tx.oncomplete = () => db.close();
+    });
+  } catch {
+    return 0;
+  }
+}
+
 export async function downloadAndSaveVideo(
   videoId: string,
   videoUrl: string,

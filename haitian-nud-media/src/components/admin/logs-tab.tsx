@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
-import { Activity, Clock, Mail, RefreshCw } from "lucide-react";
+import { Activity, Clock, Download, Mail, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { downloadAdminExport, type AdminExportFormat } from "./admin-export";
 
 const API_BASE = "https://api.haitiannud.com";
 
@@ -43,8 +45,8 @@ interface RetentionLogEntry {
   created_at: string;
 }
 
-const ENTITY_FILTERS = ["all", "vip_request", "site_settings", "newsletter", "user", "ticket", "content"] as const;
-const EMAIL_FILTERS = ["all", "receipt_validated", "receipt_rejected", "vip_retention_reminder", "newsletter"] as const;
+const ENTITY_FILTERS = ["all", "vip_request", "payment", "site_settings", "newsletter", "user", "ticket", "export", "content"] as const;
+const EMAIL_FILTERS = ["all", "receipt_validated", "receipt_rejected", "vip_downgraded", "vip_retention_reminder", "newsletter"] as const;
 const RETENTION_FILTERS = ["all", "j-7", "j-3", "j-1", "h+48"] as const;
 
 export function LogsTab({ token }: { token: string }) {
@@ -53,6 +55,7 @@ export function LogsTab({ token }: { token: string }) {
   const [filter, setFilter] = useState<string>("all");
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState<AdminExportFormat | null>(null);
   const [tableReady, setTableReady] = useState(true);
 
   const loadLogs = async (nextTab = tab, nextFilter = filter) => {
@@ -88,6 +91,25 @@ export function LogsTab({ token }: { token: string }) {
   const switchTab = (next: LogTab) => {
     setTab(next);
     setFilter("all");
+  };
+
+  const handleExport = async (fmt: AdminExportFormat) => {
+    if (!token || exporting) return;
+    setExporting(fmt);
+    try {
+      const dataset =
+        tab === "activity"
+          ? "activity_logs"
+          : tab === "emails"
+            ? "email_logs"
+            : "retention_logs";
+      await downloadAdminExport(token, { dataset, format: fmt });
+      toast.success(t("admin.export_success"));
+    } catch (err: any) {
+      toast.error(err?.message || t("admin.export_error"));
+    } finally {
+      setExporting(null);
+    }
   };
 
   const activeFilters =
@@ -126,10 +148,32 @@ export function LogsTab({ token }: { token: string }) {
           </button>
         </div>
 
-        <Button variant="outline" size="sm" onClick={() => loadLogs(tab, filter)} disabled={loading} className="w-fit rounded-full">
-          <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          {t("Actualiser")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport("csv")}
+            disabled={exporting !== null}
+            className="rounded-full"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            {t("admin.export_csv")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleExport("json")}
+            disabled={exporting !== null}
+            className="rounded-full"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            {t("admin.export_json")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => loadLogs(tab, filter)} disabled={loading} className="w-fit rounded-full">
+            <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            {t("Actualiser")}
+          </Button>
+        </div>
       </div>
 
       <Card className="bg-card">

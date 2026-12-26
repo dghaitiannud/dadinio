@@ -1,16 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useSiteSettings } from "@/lib/site-settings";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertCircle, Loader2, MailCheck } from "lucide-react";
+import { AlertCircle, Ban, Loader2, MailCheck } from "lucide-react";
 import { AuthShell, AuthField, authPrimaryButton } from "@/components/auth-shell";
 import { cn } from "@/lib/utils";
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { signIn, signUp, isSignedIn } = useAuth();
+  const { signIn, signUp, isSignedIn, blockedNotice, clearBlockedNotice } = useAuth();
+  const { settings } = useSiteSettings();
   const [, setLocation] = useLocation();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -36,7 +38,9 @@ export function LoginPage() {
         const result = await signIn(email, password);
         const errorObj = result?.error || result;
 
-        if (errorObj && errorObj.message) {
+        if (errorObj && errorObj.code === "ACCOUNT_BLOCKED") {
+          toast.error(t("auth.account_blocked_title"));
+        } else if (errorObj && errorObj.message) {
           setFormError(errorObj.message);
           toast.error(errorObj.message);
         } else if (errorObj && typeof errorObj === "string") {
@@ -52,6 +56,7 @@ export function LoginPage() {
           }, 1000);
         }
       } else {
+        clearBlockedNotice();
         const result = await signUp(email, password, displayName);
         const errorObj = result?.error || result;
 
@@ -164,6 +169,38 @@ export function LoginPage() {
           </button>
         ))}
       </div>
+
+      {blockedNotice && (
+        <div
+          role="alert"
+          className="mb-5 space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <Ban className="h-4 w-4 shrink-0" />
+            <span>{t("auth.account_blocked_title")}</span>
+          </div>
+          <p className="text-xs leading-relaxed text-destructive/90">
+            {t("auth.account_blocked_desc")}
+          </p>
+          {blockedNotice.reason && (
+            <div className="rounded-lg border border-destructive/25 bg-background/60 px-3 py-2 text-xs text-foreground">
+              <span className="font-semibold text-destructive">
+                {t("auth.account_blocked_reason_label")}{" "}
+              </span>
+              <span>{blockedNotice.reason}</span>
+            </div>
+          )}
+          <div className="pt-1 text-xs text-muted-foreground">
+            {t("auth.account_blocked_contact")}{" "}
+            <a
+              href={`mailto:${settings.support_email}`}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              {settings.support_email}
+            </a>
+          </div>
+        </div>
+      )}
 
       {formError && (
         <div role="alert" className="mb-5 flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">

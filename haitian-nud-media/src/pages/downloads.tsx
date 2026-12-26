@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import {
   listOfflineVideos,
   deleteOfflineVideo,
+  clearAllOfflineVideos,
   getOfflineVideoUrl,
   revokeOfflineVideoUrl,
   formatBytes,
@@ -39,6 +40,9 @@ export function DownloadsPage() {
     if (!authLoading && isSignedIn && isVip) {
       loadVideos();
     } else if (!authLoading) {
+      // Purge any stale offline videos when VIP access expired or was downgraded.
+      void clearAllOfflineVideos();
+      setVideos([]);
       setLoading(false);
     }
   }, [authLoading, isSignedIn, isVip, loadVideos]);

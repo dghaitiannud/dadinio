@@ -18,11 +18,25 @@ export function AdsTab({ token }: {token: string;}) {const { t } = useTranslatio
   const [status, setStatus] = useState<"idle" | "uploading" | "processing">("idle");
 
   const loadAds = async () => {
+    if (token) {
+      try {
+        const res = await fetch("https://api.haitiannud.com/api/admin/ads/stats", {
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload?.ok && Array.isArray(payload.ads)) {
+          setAds(payload.ads);
+          return;
+        }
+      } catch {
+        // fallback to direct supabase query
+      }
+    }
     const { data } = await supabase.from('video_ads').select('*').order('created_at', { ascending: false });
     setAds(data || []);
   };
 
-  useEffect(() => {loadAds();}, []);
+  useEffect(() => {loadAds();}, [token]);
 
   const handleUpload = async () => {
     if (!file || !form.title) {
@@ -153,15 +167,31 @@ export function AdsTab({ token }: {token: string;}) {const { t } = useTranslatio
 
         <div className="space-y-2 mt-6">
           <h3 className="font-bold text-sm">{t("Pubs existantes")}</h3>
-          {ads.map((ad) =>
-          <div key={ad.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
-              <div>
-                <p className="font-bold text-sm">{ad.title} <span className="text-xs text-muted-foreground">({ad.language})</span></p>
-                <p className="text-xs text-muted-foreground">{ad.ad_type} - {ad.resolution} - {t("Skip après {{seconds}}s", { seconds: ad.skip_after })}</p>
+          {ads.map((ad) => {
+            const impressions = Number(ad.impressions_count) || 0;
+            const clicks = Number(ad.clicks_count) || 0;
+            const ctr = impressions > 0 ? ((clicks / impressions) * 100).toFixed(1) : "0.0";
+            return (
+              <div key={ad.id} className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm font-bold">{ad.title} <span className="text-xs text-muted-foreground">({ad.language})</span></p>
+                  <p className="text-xs text-muted-foreground">{ad.ad_type} - {ad.resolution} - {t("Skip après {{seconds}}s", { seconds: ad.skip_after })}</p>
+                  <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-medium">
+                    <span className="rounded-full bg-muted px-2 py-0.5 tabular-nums text-foreground">
+                      {t("admin.ads_impressions")}: {impressions.toLocaleString()}
+                    </span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 tabular-nums text-foreground">
+                      {t("admin.ads_clicks")}: {clicks.toLocaleString()}
+                    </span>
+                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 tabular-nums text-amber-500">
+                      CTR: {ctr}%
+                    </span>
+                  </div>
+                </div>
+                <Button variant="destructive" size="sm" onClick={async () => {await supabase.from('video_ads').delete().eq('id', ad.id);loadAds();}} className="w-fit">{t("Suppr")}</Button>
               </div>
-              <Button variant="destructive" size="sm" onClick={async () => {await supabase.from('video_ads').delete().eq('id', ad.id);loadAds();}}>{t("Suppr")}</Button>
-            </div>
-          )}
+            );
+          })}
         </div>
       </CardContent>
     </Card>);
