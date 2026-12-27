@@ -845,6 +845,7 @@
   "account.friend_revoked": "Aksè Pwofil Zanmi VIP retire.",
   "account.friend_pending_invite_title": "Ou resevwa yon envitasyon Pwofil Zanmi VIP",
   "account.friend_pending_invite_desc": "Aksepte envitasyon sa a pou aktive avantaj VIP pataje sou kont sa a.",
+  "account.friend_login_hint": "Konekte oswa kreye yon kont ak adrès imèl ki resevwa envitasyon an pou aktive Pwofil Zanmi VIP ou.",
   "account.friend_accept_btn": "Aksepte envitasyon VIP",
   "account.friend_invite_accepted": "Pwofil Zanmi VIP aktive avèk siksè.",
   "account.friend_shared_active_title": "Aksè VIP pataje aktif",

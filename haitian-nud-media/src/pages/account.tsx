@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/lib/auth-context";
+import { useAuth, getPendingFriendInvite } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { Link, Redirect } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { Shield, Star, LogOut, BellOff, BellRing, Trash2, Radio, Mail, ArrowUpRight, Bookmark } from "lucide-react";
+import { Shield, Star, LogOut, BellOff, BellRing, Trash2, Radio, Mail, ArrowUpRight, Bookmark, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { type WatchEntry } from "@/lib/local-store";
 import {
@@ -31,6 +32,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   ActiveDevicesCard,
   FriendProfileCard,
+  PendingFriendInviteBanner,
   ReferralStatsCard,
 } from "@/components/account/vip-features-cards";
 import { cn } from "@/lib/utils";
@@ -40,7 +42,17 @@ const NEWSLETTER_API_BASE = "https://api.haitiannud.com";
 export function Account() {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
-  const { isSignedIn, appUser, session, signOut, isAdmin, isVip, hasSharedVip, refreshUser } = useAuth();
+  const {
+    isSignedIn,
+    isLoading: authLoading,
+    appUser,
+    session,
+    signOut,
+    isAdmin,
+    isVip,
+    hasSharedVip,
+    refreshUser,
+  } = useAuth();
   const { settings } = useSiteSettings();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
@@ -51,6 +63,8 @@ export function Account() {
   const [favorites, setFavorites] = useState<FavoriteEntry[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [savingName, setSavingName] = useState(false);
+
+  const pendingFriendInvite = getPendingFriendInvite();
 
   useEffect(() => {
     void fetchSyncedWatchHistory(session?.access_token).then(setHistory);
@@ -71,8 +85,19 @@ export function Account() {
     }
   }, [appUser?.id]);
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[70vh] w-full items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   if (!isSignedIn) {
-    return <Redirect to="/" />;
+    const nextPath = pendingFriendInvite
+      ? `/account?friend_invite=${encodeURIComponent(pendingFriendInvite)}`
+      : getCurrentRelativeUrl();
+    return <Redirect to={buildLoginUrl(nextPath)} />;
   }
 
   const handleSupportSubmit = async (e: React.FormEvent) => {
@@ -96,9 +121,7 @@ export function Account() {
   const referralBase = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/g, "")}`;
   const referralLink = appUser?.id ? `${referralBase}/?ref=${appUser.id}` : referralBase;
 
-  const hasPendingFriendInvite =
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).has("friend_invite");
+  const hasPendingFriendInvite = Boolean(pendingFriendInvite);
 
   const saveDisplayName = async () => {
     if (!displayName.trim() || !appUser?.id) return;
@@ -176,6 +199,10 @@ export function Account() {
           {t("nav.logout")}
         </Button>
       </header>
+
+      {hasPendingFriendInvite && (
+        <PendingFriendInviteBanner accessToken={session?.access_token} className="mt-6" />
+      )}
 
       {!isVip && appUser?.vipDowngradedReason && (
         <div

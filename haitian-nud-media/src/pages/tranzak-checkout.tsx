@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -33,11 +34,17 @@ export function TranzakCheckout() {
   const plan = useMemo(() => PLANS.find((p) => p.id === planId) || PLANS[1], [planId]);
   const planLabel = (id: string) => t(`plans.name.${id}`);
 
+  useEffect(() => {
+    if (!email && session?.user?.email) {
+      setEmail(session.user.email);
+    }
+  }, [email, session?.user?.email]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!isSignedIn || !session?.access_token) {
       toast.error(t("pay.err_login"));
-      setLocation("/login");
+      setLocation(buildLoginUrl(getCurrentRelativeUrl()));
       return;
     }
     setLoading(true);

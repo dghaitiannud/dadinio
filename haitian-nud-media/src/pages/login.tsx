@@ -1,8 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
-import { useAuth } from "@/lib/auth-context";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth, getPendingFriendInvite } from "@/lib/auth-context";
+import {
+  clearPostLoginTarget,
+  rememberPostLoginTarget,
+  resolvePostLoginTarget,
+  sanitizeInternalPath,
+} from "@/lib/auth-redirect";
 import { useSiteSettings } from "@/lib/site-settings";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertCircle, Ban, Loader2, MailCheck } from "lucide-react";
@@ -11,9 +17,10 @@ import { cn } from "@/lib/utils";
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { signIn, signUp, isSignedIn, blockedNotice, clearBlockedNotice } = useAuth();
+  const { signIn, signUp, isSignedIn, isLoading: authLoading, blockedNotice, clearBlockedNotice } = useAuth();
   const { settings } = useSiteSettings();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,8 +30,37 @@ export function LoginPage() {
   const [signupSuccess, setSignupSuccess] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const pendingInvite = useMemo(() => getPendingFriendInvite(), [search]);
+  const postLoginTarget = useMemo(() => resolvePostLoginTarget(search), [search]);
+
+  useEffect(() => {
+    try {
+      const nextParam = new URLSearchParams(search).get("next");
+      const safe = sanitizeInternalPath(nextParam, "");
+      if (safe) {
+        rememberPostLoginTarget(safe);
+      }
+    } catch {
+      // ignore
+    }
+  }, [search]);
+
+  useEffect(() => {
+    if (!authLoading && isSignedIn) {
+      clearPostLoginTarget();
+      setLocation(postLoginTarget);
+    }
+  }, [authLoading, isSignedIn, postLoginTarget, setLocation]);
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[70vh] w-full items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   if (isSignedIn) {
-    setLocation("/");
     return null;
   }
 
@@ -47,13 +83,8 @@ export function LoginPage() {
           setFormError(errorObj);
         } else {
           toast.success(t("auth.login_success"));
-          setTimeout(() => {
-            if (!isSignedIn) {
-              setFormError(t("Identifiants incorrects ou adresse e-mail non confirmée."));
-            } else {
-              setLocation("/");
-            }
-          }, 1000);
+          clearPostLoginTarget();
+          setLocation(postLoginTarget);
         }
       } else {
         clearBlockedNotice();
@@ -66,6 +97,10 @@ export function LoginPage() {
         } else if (result?.data?.user?.identities?.length === 0) {
           setFormError(t("Cet e-mail est déjà utilisé par un autre compte."));
           setMode("signin");
+        } else if (result?.data?.session) {
+          toast.success(t("Compte créé avec succès !"));
+          clearPostLoginTarget();
+          setLocation(postLoginTarget);
         } else {
           setSignupSuccess(true);
           toast.success(t("Compte créé avec succès !"));
@@ -169,6 +204,20 @@ export function LoginPage() {
           </button>
         ))}
       </div>
+
+      {pendingInvite && (
+        <div
+          role="status"
+          className="mb-5 rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 text-sm"
+        >
+          <p className="font-semibold text-foreground">
+            {t("account.friend_pending_invite_title")}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("account.friend_login_hint")}
+          </p>
+        </div>
+      )}
 
       {blockedNotice && (
         <div

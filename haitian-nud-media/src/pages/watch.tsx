@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { useTranslation } from "react-i18next";
 import {
   getVideo, getVideos, registerView, requestDownload,
@@ -196,7 +197,7 @@ export function Watch() {
     if (!id) return;
     if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour télécharger"));
-      setLocation("/login");
+      setLocation(buildLoginUrl(getCurrentRelativeUrl()));
       return;
     }
     if (!isUserVip) {
@@ -259,7 +260,7 @@ export function Watch() {
     if (!video || !id) return;
     if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour regarder hors ligne"));
-      setLocation("/login");
+      setLocation(buildLoginUrl(getCurrentRelativeUrl()));
       return;
     }
     if (!isUserVip) {
@@ -382,7 +383,7 @@ export function Watch() {
               <PlayerGate
                 title={t("watch.restricted_content")}
                 text={t("Konekte oswa kreye yon kont pou w ka gade videyo sa a.")}
-                href="/login"
+                href={buildLoginUrl(getCurrentRelativeUrl())}
                 cta={t("Se connecter")}
               />
             ) : video.isVip && !isUserVip ? (

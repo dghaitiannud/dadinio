@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Search, Home, Star, User, Menu, LogOut, Radio } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,6 +15,7 @@ export function Header() {
   const { isSignedIn, user, appUser, signOut } = useAuth();
   const [location] = useLocation();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
+  const loginHref = buildLoginUrl(getCurrentRelativeUrl());
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
@@ -68,7 +70,7 @@ export function Header() {
                       </div>
                     </> :
 
-                  <Link href="/login" onClick={() => setIsMenuOpen(false)}>
+                  <Link href={loginHref} onClick={() => setIsMenuOpen(false)}>
                       <Button className="w-full"><span>{t('nav.login')}</span></Button>
                     </Link>
                   }
@@ -140,7 +142,7 @@ export function Header() {
               </Avatar>
             </Link>
           ) : (
-            <Link href="/login">
+            <Link href={loginHref}>
               <Button size="sm" variant="outline" className="h-8 rounded-full px-4">
                 <span>{t("nav.login")}</span>
               </Button>

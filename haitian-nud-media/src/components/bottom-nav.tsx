@@ -1,12 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
-import { Home, Star, User, Download, Radio, Sparkles } from "lucide-react"; 
-import { useAuth } from "@/lib/auth-context";
+import { Home, Star, User, Download, Radio, Sparkles } from "lucide-react";
 
 export function BottomNav() {
   const { t } = useTranslation();
-  const [location, setLocation] = useLocation();
-  const { isSignedIn } = useAuth();
+  const [location] = useLocation();
 
   const isVipActive = location === '/plans';
 
@@ -33,13 +31,7 @@ export function BottomNav() {
 
           {/* EN DIRECT */}
           <Link 
-            href={isSignedIn ? "/live" : "/login"} 
-            onClick={(e) => {
-              if (!isSignedIn) {
-                e.preventDefault();
-                setLocation("/login");
-              }
-            }}
+            href="/live"
             className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
               location === '/live' 
                 ? 'text-red-500 font-bold' 
@@ -112,13 +104,7 @@ export function BottomNav() {
 
           {/* COMPTE */}
           <Link 
-            href={isSignedIn ? "/account" : "/login"} 
-            onClick={(e) => {
-              if (!isSignedIn) {
-                e.preventDefault();
-                setLocation("/login");
-              }
-            }}
+            href="/account"
             className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
               location.startsWith('/account') || location.startsWith('/login') 
                 ? 'text-primary font-semibold' 

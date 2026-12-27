@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
 import { type Comment } from "@/lib/supabase-db";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 
@@ -83,7 +84,7 @@ export function CommentsSection({
       ) : (
         <div className="mb-8 rounded-2xl border border-border bg-card p-6 text-center">
           <p className="text-muted-foreground mb-4">{t("watch.login_to_discuss")}</p>
-          <Link href="/login">
+          <Link href={buildLoginUrl(getCurrentRelativeUrl())}>
             <Button variant="outline" className="h-10 rounded-full px-6">
               {t("nav.login")}
             </Button>

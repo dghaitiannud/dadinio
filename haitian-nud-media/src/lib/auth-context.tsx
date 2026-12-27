@@ -7,7 +7,31 @@ import { sendDeviceHeartbeat, type ActiveDeviceInfo } from './device-session';
 const API_BASE = 'https://api.haitiannud.com';
 const BLOCKED_NOTICE_KEY = 'hn_blocked_notice';
 const PENDING_REF_KEY = 'hn_pending_ref';
+export const PENDING_FRIEND_INVITE_KEY = 'hn_pending_friend_invite';
 const HEARTBEAT_INTERVAL_MS = 3 * 60 * 1000;
+
+export function getPendingFriendInvite(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('friend_invite')?.trim();
+    if (fromUrl) {
+      localStorage.setItem(PENDING_FRIEND_INVITE_KEY, fromUrl);
+      return fromUrl;
+    }
+    const stored = localStorage.getItem(PENDING_FRIEND_INVITE_KEY)?.trim();
+    return stored || null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingFriendInvite(): void {
+  try {
+    localStorage.removeItem(PENDING_FRIEND_INVITE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export interface BlockedNotice {
   reason: string | null;
@@ -101,6 +125,10 @@ function captureReferralFromUrl(): void {
     const ref = params.get('ref')?.trim();
     if (ref && /^[0-9a-f-]{36}$/i.test(ref)) {
       localStorage.setItem(PENDING_REF_KEY, ref);
+    }
+    const friendInvite = params.get('friend_invite')?.trim();
+    if (friendInvite) {
+      localStorage.setItem(PENDING_FRIEND_INVITE_KEY, friendInvite);
     }
   } catch {
     // ignore

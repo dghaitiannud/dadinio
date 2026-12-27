@@ -845,6 +845,7 @@
   "account.friend_revoked": "Acceso de Perfil de Amigo VIP revocado.",
   "account.friend_pending_invite_title": "Recibiste una invitación de Perfil de Amigo VIP",
   "account.friend_pending_invite_desc": "Acepta esta invitación para activar los beneficios VIP compartidos en esta cuenta.",
+  "account.friend_login_hint": "Inicia sesión o crea una cuenta con el correo invitado para activar tu Perfil de Amigo VIP.",
   "account.friend_accept_btn": "Aceptar invitación VIP",
   "account.friend_invite_accepted": "Perfil de Amigo VIP activado.",
   "account.friend_shared_active_title": "Acceso VIP compartido activo",

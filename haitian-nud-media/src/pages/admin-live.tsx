@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { useState, useEffect } from 'react';
-import { useLocation } from 'wouter';
 import { useAuth } from '@/lib/auth-context';
 import MuxPlayer from '@mux/mux-player-react';
 import { supabase } from '@/lib/supabase';
@@ -12,45 +11,20 @@ const ADMIN_EMAILS = ["liveadmin@gmail.com", "dghaitiannud@gmail.com"];
 
 export function AdminLive() {
   const { t } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
-  const [, setLocation] = useLocation();
+  const { isSignedIn, isLoading: authLoading, isAdmin, appUser } = useAuth();
 
   const [isActive, setIsActive] = useState(false);
   const [playbackId, setPlaybackId] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
-  const [isChecking, setIsChecking] = useState(true);
 
-  // 1. Protection de la page et gestion du cycle de chargement
+  const userEmail = appUser?.email?.toLowerCase() || '';
+  const isAuthorized = Boolean(
+    isSignedIn && (isAdmin || ADMIN_EMAILS.some((e) => e.toLowerCase() === userEmail)),
+  );
+
+  // 1. Récupérer l'état du live depuis Supabase une fois l'authentification hydratée
   useEffect(() => {
-    const checkAccess = () => {
-      console.log("Vérification Admin - appUser:", appUser);
-
-      if (isSignedIn) {
-        const userRole = (appUser as any)?.role;
-        const userEmail = (appUser as any)?.email;
-
-        // Sécurité par rôle OU par liste d'emails autorisés
-        if (userRole === 'admin' || (userEmail && ADMIN_EMAILS.includes(userEmail))) {
-          setIsChecking(false); // Accès accordé
-        } else {
-          console.warn("Accès refusé : rôle ou email non autorisé", { userRole, userEmail });
-          setLocation('/');
-        }
-      } else {
-        setLocation('/');
-      }
-    };
-
-    const timer = setTimeout(() => {
-      checkAccess();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [isSignedIn, appUser, setLocation]);
-
-  // 2. Récupérer l'état du live depuis Supabase au chargement
-  useEffect(() => {
-    if (isSignedIn && !isChecking) {
+    if (!authLoading && isAuthorized) {
       async function fetchLiveStatus() {
         const { data, error } = await supabase
           .from('app_settings')
@@ -65,10 +39,10 @@ export function AdminLive() {
       }
       fetchLiveStatus();
     }
-  }, [isSignedIn, isChecking]);
+  }, [authLoading, isAuthorized]);
 
-  // Écran d'attente local pendant la vérification
-  if (isChecking) {
+  // Écran d'attente local pendant l'hydratation de session
+  if (authLoading) {
     return (
       <div className="flex h-[50vh] w-full items-center justify-center text-sm text-muted-foreground animate-pulse">
         {t("Vérification des autorisations...")}
@@ -76,10 +50,7 @@ export function AdminLive() {
     );
   }
 
-  // Double sécurité : si pas connecté ou pas autorisé
-  const userRole = (appUser as any)?.role;
-  const userEmail = (appUser as any)?.email;
-  if (!isSignedIn || (userRole !== 'admin' && !(userEmail && ADMIN_EMAILS.includes(userEmail)))) {
+  if (!isAuthorized) {
     return null;
   }
 

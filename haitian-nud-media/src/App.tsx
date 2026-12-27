@@ -5,6 +5,7 @@ import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth-context";
+import { RequireAuth } from "@/components/protected-route";
 import { SiteSettingsProvider } from "@/lib/site-settings";
 import { Loader2 } from "lucide-react";
 
@@ -38,6 +39,7 @@ import { MaintenanceWindow } from "@/components/maintenance-window";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === "true";
+const LIVE_ADMIN_ALLOWED_EMAILS = ["liveadmin@gmail.com", "dghaitiannud@gmail.com"];
 
 function ScrollToTop() {
   const [location] = useLocation();
@@ -138,13 +140,33 @@ function App() {
                     <Route path="/watch/:id" component={Watch} />
                     <Route path="/search" component={Search} />
                     <Route path="/plans" component={Plans} />
-                    <Route path="/tranzak-checkout" component={TranzakCheckout} />
+                    <Route path="/tranzak-checkout">
+                      <RequireAuth>
+                        <TranzakCheckout />
+                      </RequireAuth>
+                    </Route>
                     <Route path="/payment/return" component={PaymentReturn} />
                     <Route path="/payment/cancel" component={PaymentCancel} />
-                    <Route path="/account" component={Account} />
-                    <Route path="/admin" component={Admin} />
-                    <Route path="/live" component={Live} />
-                    <Route path="/admin-live" component={AdminLive} />
+                    <Route path="/account">
+                      <RequireAuth>
+                        <Account />
+                      </RequireAuth>
+                    </Route>
+                    <Route path="/admin">
+                      <RequireAuth requireAdmin>
+                        <Admin />
+                      </RequireAuth>
+                    </Route>
+                    <Route path="/live">
+                      <RequireAuth>
+                        <Live />
+                      </RequireAuth>
+                    </Route>
+                    <Route path="/admin-live">
+                      <RequireAuth requireAdmin allowedEmails={LIVE_ADMIN_ALLOWED_EMAILS}>
+                        <AdminLive />
+                      </RequireAuth>
+                    </Route>
                     <Route path="/legal" component={Legal} />
                     <Route path="/login" component={LoginPage} />
                     <Route path="/forgot-password" component={ForgotPasswordPage} />

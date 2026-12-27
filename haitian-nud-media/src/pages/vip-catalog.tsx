@@ -5,7 +5,8 @@ import { VideoCard } from "@/components/video-card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth-context";
-import { Star, Eye, Lock } from "lucide-react";
+import { buildLoginUrl } from "@/lib/auth-redirect";
+import { Star, Eye, Lock, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ const TABS: { id: CatalogTab; label: string }[] = [
 
 export function VipCatalog() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, isVip } = useAuth();
+  const { isSignedIn, isVip, isLoading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<CatalogTab>("all-vip");
   const [vipVideos, setVipVideos] = useState<Video[]>([]);
   const [vipPhotos, setVipPhotos] = useState<Photo[]>([]);
@@ -29,7 +30,7 @@ export function VipCatalog() {
   const isAccessGranted = isSignedIn && isVip;
 
   useEffect(() => {
-    if (!isAccessGranted) return;
+    if (authLoading || !isAccessGranted) return;
 
     async function loadVipContent() {
       setIsLoading(true);
@@ -45,7 +46,15 @@ export function VipCatalog() {
     }
 
     loadVipContent();
-  }, [isAccessGranted]);
+  }, [authLoading, isAccessGranted]);
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[70vh] w-full items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   // Accès refusé (non connecté ou non VIP)
   if (!isAccessGranted) {
@@ -61,7 +70,7 @@ export function VipCatalog() {
             : t("Cet espace regroupe l'intégralité de nos contenus exclusifs. Vous devez posséder un compte VIP actif pour y accéder.")}
         </p>
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link href={!isSignedIn ? "/login" : "/plans"}>
+          <Link href={!isSignedIn ? buildLoginUrl("/vip-catalog") : "/plans"}>
             <Button className="h-12 w-full rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300">
               {!isSignedIn ? t("Se connecter") : t("Devenir Membre VIP")}
             </Button>

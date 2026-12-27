@@ -20,10 +20,107 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "@/lib/auth-context";
+import {
+  useAuth,
+  getPendingFriendInvite,
+  clearPendingFriendInvite,
+} from "@/lib/auth-context";
 import { getOrCreateDeviceId } from "@/lib/device-session";
 
 const API_BASE = "https://api.haitiannud.com";
+
+export function PendingFriendInviteBanner({
+  accessToken,
+  onAccepted,
+  className,
+}: {
+  accessToken?: string;
+  onAccepted?: () => void;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const { refreshUser } = useAuth();
+  const [token, setToken] = useState<string | null>(() => getPendingFriendInvite());
+  const [accepting, setAccepting] = useState(false);
+
+  if (!token) return null;
+
+  const cleanupToken = () => {
+    clearPendingFriendInvite();
+    setToken(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("friend_invite")) {
+        url.searchParams.delete("friend_invite");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAccept = async () => {
+    if (!accessToken || !token) return;
+    setAccepting(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/vip/friend-profile/accept`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || t("Erreur"));
+      }
+      toast.success(t("account.friend_invite_accepted"));
+      cleanupToken();
+      await refreshUser();
+      onAccepted?.();
+    } catch (err: any) {
+      toast.error(err?.message || t("Erreur"));
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  return (
+    <div className={`rounded-2xl border border-amber-400/50 bg-amber-400/10 p-4 sm:p-5 ${className || ""}`.trim()}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            {t("account.friend_pending_invite_title")}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("account.friend_pending_invite_desc")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={accepting || !accessToken}
+            onClick={handleAccept}
+            className="rounded-full bg-amber-400 text-black hover:bg-amber-300"
+          >
+            {t("account.friend_accept_btn")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={accepting}
+            onClick={cleanupToken}
+            className="rounded-full text-xs text-muted-foreground"
+          >
+            {t("Fermer")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ============================================================================
  * 1. VIP FRIEND PROFILE CARD
@@ -40,7 +137,7 @@ interface OwnedFriendSeat {
 
 export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
   const { t } = useTranslation();
-  const { hasOwnVip, hasSharedVip, sharedVipOwnerEmail, refreshUser } = useAuth();
+  const { hasOwnVip, hasSharedVip, sharedVipOwnerEmail } = useAuth();
 
   const [ownedSeat, setOwnedSeat] = useState<OwnedFriendSeat | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
@@ -49,8 +146,6 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(null);
-  const [accepting, setAccepting] = useState(false);
 
   const loadSeat = useCallback(async () => {
     if (!accessToken) return;
@@ -72,45 +167,6 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
   useEffect(() => {
     void loadSeat();
   }, [loadSeat]);
-
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get("friend_invite")?.trim();
-      if (token) setPendingInviteToken(token);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const handleAcceptInvite = async () => {
-    if (!accessToken || !pendingInviteToken) return;
-    setAccepting(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/vip/friend-profile/accept`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ token: pendingInviteToken }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || t("Erreur"));
-      }
-      toast.success(t("account.friend_invite_accepted"));
-      setPendingInviteToken(null);
-      window.history.replaceState({}, "", window.location.pathname);
-      await refreshUser();
-      await loadSeat();
-    } catch (err: any) {
-      toast.error(err?.message || t("Erreur"));
-    } finally {
-      setAccepting(false);
-    }
-  };
 
   const handleCreateSeat = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,25 +233,6 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-      {pendingInviteToken && (
-        <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
-          <p className="text-sm font-semibold text-foreground">
-            {t("account.friend_pending_invite_title")}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("account.friend_pending_invite_desc")}
-          </p>
-          <Button
-            size="sm"
-            disabled={accepting}
-            onClick={handleAcceptInvite}
-            className="mt-3 rounded-full bg-amber-400 text-black hover:bg-amber-300"
-          >
-            {t("account.friend_accept_btn")}
-          </Button>
-        </div>
-      )}
-
       {hasSharedVip && !hasOwnVip && (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
           <div className="font-semibold text-foreground">{t("account.friend_shared_active_title")}</div>
