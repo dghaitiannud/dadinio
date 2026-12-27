@@ -1,7 +1,7 @@
 // Service Worker — Haïtien Nud Média
 // Offline cache + Web Push Notifications
 
-const CACHE_NAME = 'haitiannud-v3';
+const CACHE_NAME = 'haitiannud-v4';
 const urlsToCache = ['/', '/index.html', '/logo.jpg'];
 
 // ── Install ──────────────────────────────────────────────
