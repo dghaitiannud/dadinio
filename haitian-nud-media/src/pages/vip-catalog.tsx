@@ -20,7 +20,7 @@ const TABS: { id: CatalogTab; label: string }[] = [
 
 export function VipCatalog() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, isVip, isLoading: authLoading } = useAuth();
+  const { isSignedIn, isVip, isLoading: authLoading, session } = useAuth();
   const [activeTab, setActiveTab] = useState<CatalogTab>("all-vip");
   const [vipVideos, setVipVideos] = useState<Video[]>([]);
   const [vipPhotos, setVipPhotos] = useState<Photo[]>([]);
@@ -35,6 +35,46 @@ export function VipCatalog() {
     async function loadVipContent() {
       setIsLoading(true);
       try {
+        if (session?.access_token) {
+          const res = await fetch("https://api.haitiannud.com/api/vip/media/catalog?vipOnly=true", {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+          });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.ok && Array.isArray(data.videos) && Array.isArray(data.photos)) {
+            setVipVideos(
+              data.videos.map((v: any) => ({
+                id: v.id,
+                title: v.title || "",
+                description: v.description || "",
+                thumbnailUrl: v.thumbnail_url || "",
+                videoUrl: v.video_url || "",
+                category: v.category || "Général",
+                durationSec: v.duration_sec || 0,
+                views: Number(v.views) || 0,
+                isVip: Boolean(v.is_vip),
+                published: v.published ?? true,
+                createdAt: v.created_at || new Date().toISOString(),
+              }))
+            );
+            setVipPhotos(
+              data.photos.map((p: any) => ({
+                id: p.id,
+                title: p.title || "",
+                description: p.description || "",
+                imageUrl: p.image_url || "",
+                category: p.category || "Général",
+                views: Number(p.views) || 0,
+                isVip: Boolean(p.is_vip),
+                published: p.published ?? true,
+                createdAt: p.created_at || new Date().toISOString(),
+              }))
+            );
+            return;
+          }
+        }
         const [allVideos, allPhotos] = await Promise.all([getVideos(), getPhotos()]);
         setVipVideos(allVideos.filter((v) => v.isVip));
         setVipPhotos(allPhotos.filter((p) => p.isVip));
@@ -46,7 +86,7 @@ export function VipCatalog() {
     }
 
     loadVipContent();
-  }, [authLoading, isAccessGranted]);
+  }, [authLoading, isAccessGranted, session?.access_token]);
 
   if (authLoading) {
     return (

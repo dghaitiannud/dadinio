@@ -77,6 +77,7 @@ export function Watch() {
   const [isAnimating, setIsAnimating] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
   const [favoritePending, setFavoritePending] = useState(false);
+  const [resolvingVipMedia, setResolvingVipMedia] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -86,13 +87,72 @@ export function Watch() {
   }, [id, session?.access_token]);
 
   useEffect(() => {
+    if (!id || !video || !video.isVip || video.videoUrl || !isUserVip || !session?.access_token) {
+      return;
+    }
+    let cancelled = false;
+    setResolvingVipMedia(true);
+    fetch(`https://api.haitiannud.com/api/vip/media/video/${encodeURIComponent(id)}`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (!cancelled && data?.ok && data.video?.video_url) {
+          setVideo((prev) =>
+            prev && prev.id === id
+              ? {
+                  ...prev,
+                  videoUrl: String(data.video.video_url),
+                  thumbnailUrl: prev.thumbnailUrl || String(data.video.thumbnail_url || ""),
+                }
+              : prev
+          );
+        }
+      })
+      .catch((err) => console.warn("Failed to resolve VIP video URL:", err))
+      .finally(() => {
+        if (!cancelled) setResolvingVipMedia(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, video?.id, video?.isVip, video?.videoUrl, isUserVip, session?.access_token]);
+
+  useEffect(() => {
     if (!id) return;
 
     const loadVideo = async () => {
       setIsLoadingVideo(true);
       setVideoError(null);
       try {
-        const v = await getVideo(id);
+        let v = await getVideo(id);
+        if (v && v.isVip && !v.videoUrl && isUserVip && session?.access_token) {
+          try {
+            const vipRes = await fetch(
+              `https://api.haitiannud.com/api/vip/media/video/${encodeURIComponent(id)}`,
+              {
+                headers: {
+                  Accept: "application/json",
+                  Authorization: `Bearer ${session.access_token}`,
+                },
+              }
+            );
+            const vipData = await vipRes.json().catch(() => null);
+            if (vipRes.ok && vipData?.ok && vipData.video?.video_url) {
+              v = {
+                ...v,
+                videoUrl: String(vipData.video.video_url),
+                thumbnailUrl: v.thumbnailUrl || String(vipData.video.thumbnail_url || ""),
+              };
+            }
+          } catch (err) {
+            console.warn("Failed to hydrate VIP video URL:", err);
+          }
+        }
         setVideo(v);
 
         if (v) {
@@ -422,6 +482,10 @@ export function Watch() {
                 href="/plans"
                 cta={t("Devenir Membre VIP")}
               />
+            ) : resolvingVipMedia ? (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-amber-400" />
+              </div>
             ) : video.videoUrl ? (
               <HybridVideoPlayer src={video.videoUrl} poster={video.thumbnailUrl || "/logo.jpg"} videoId={video.id} />
             ) : (

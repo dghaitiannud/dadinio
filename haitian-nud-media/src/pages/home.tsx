@@ -104,7 +104,7 @@ function PhotoCard({ photo, locked, onOpen }: { photo: Photo; locked: boolean; o
 
 export function Home() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, isVip } = useAuth();
+  const { isSignedIn, isVip, session } = useAuth();
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [allVideos, setAllVideos] = useState<Video[]>([]);
@@ -114,6 +114,7 @@ export function Home() {
   const [isLoadingPhotos, setIsLoadingPhotos] = useState(true);
   const [sortBy, setSortBy] = useState<"recent" | "views">("recent");
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [vipPhotoUrls, setVipPhotoUrls] = useState<Record<string, string>>({});
 
   const isUserVip = isSignedIn && isVip;
 
@@ -143,6 +144,36 @@ export function Home() {
   }, []);
 
   useEffect(() => {
+    if (!isUserVip || !session?.access_token) {
+      setVipPhotoUrls({});
+      return;
+    }
+    let cancelled = false;
+    fetch("https://api.haitiannud.com/api/vip/media/catalog", {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (!cancelled && data?.ok && Array.isArray(data.photos)) {
+          const map: Record<string, string> = {};
+          for (const row of data.photos) {
+            if (row?.id && row?.image_url) {
+              map[String(row.id)] = String(row.image_url);
+            }
+          }
+          setVipPhotoUrls(map);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isUserVip, session?.access_token]);
+
+  useEffect(() => {
     if (!selectedPhoto) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelectedPhoto(null);
     window.addEventListener("keydown", onKey);
@@ -152,14 +183,21 @@ export function Home() {
   const sortItems = <T,>(items: T[]): T[] =>
     [...items].sort((a, b) => (sortBy === "views" ? extractViews(b) - extractViews(a) : timeOf(b) - timeOf(a)));
 
+  const resolvedPhotos = useMemo(
+    () =>
+      (photos || []).map((p) =>
+        !p.imageUrl && vipPhotoUrls[p.id] ? { ...p, imageUrl: vipPhotoUrls[p.id] } : p
+      ),
+    [photos, vipPhotoUrls],
+  );
   const sortedVideos = useMemo(() => sortItems(allVideos || []), [allVideos, sortBy]);
-  const sortedPhotos = useMemo(() => sortItems(photos || []), [photos, sortBy]);
+  const sortedPhotos = useMemo(() => sortItems(resolvedPhotos), [resolvedPhotos, sortBy]);
   const newestVideos = useMemo(() => [...(allVideos || [])].sort((a, b) => timeOf(b) - timeOf(a)), [allVideos]);
   const mostViewedVideos = useMemo(
     () => [...(allVideos || [])].sort((a, b) => extractViews(b) - extractViews(a)),
     [allVideos],
   );
-  const recentPhotos = useMemo(() => [...(photos || [])].sort((a, b) => timeOf(b) - timeOf(a)), [photos]);
+  const recentPhotos = useMemo(() => [...resolvedPhotos].sort((a, b) => timeOf(b) - timeOf(a)), [resolvedPhotos]);
 
   const handlePhotoClick = async (photo: Photo) => {
     if (photo.isVip && !isUserVip) {
@@ -167,7 +205,25 @@ export function Home() {
       return;
     }
 
-    const updatedPhoto = { ...photo, views: extractViews(photo) + 1 };
+    let resolvedPhoto = photo;
+    if (photo.isVip && !photo.imageUrl && session?.access_token) {
+      try {
+        const res = await fetch(`https://api.haitiannud.com/api/vip/media/photo/${encodeURIComponent(photo.id)}`, {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.ok && data.photo?.image_url) {
+          resolvedPhoto = { ...photo, imageUrl: String(data.photo.image_url) };
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const updatedPhoto = { ...resolvedPhoto, views: extractViews(resolvedPhoto) + 1 };
     setSelectedPhoto(updatedPhoto);
     setPhotos((prev) => prev.map((p) => (p.id === photo.id ? updatedPhoto : p)));
 
