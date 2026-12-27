@@ -50,7 +50,10 @@ export function Account() {
     signOut,
     isAdmin,
     isVip,
+    hasOwnVip,
     hasSharedVip,
+    sharedVipExpiresAt,
+    sharedVipOwnerEmail,
     refreshUser,
   } = useAuth();
   const { settings } = useSiteSettings();
@@ -63,6 +66,11 @@ export function Account() {
   const [favorites, setFavorites] = useState<FavoriteEntry[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [ownedFriendSummary, setOwnedFriendSummary] = useState<{
+    friend_email: string;
+    friend_name: string | null;
+    status: "pending" | "active";
+  } | null>(null);
 
   const pendingFriendInvite = getPendingFriendInvite();
 
@@ -70,6 +78,27 @@ export function Account() {
     void fetchSyncedWatchHistory(session?.access_token).then(setHistory);
     void fetchSyncedFavorites(session?.access_token).then(setFavorites);
   }, [session?.access_token]);
+
+  useEffect(() => {
+    if (!hasOwnVip || !session?.access_token) {
+      setOwnedFriendSummary(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${NEWSLETTER_API_BASE}/api/vip/friend-profile`, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${session.access_token}` },
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (!cancelled && data?.ok) {
+          setOwnedFriendSummary(data.ownedSeat ?? null);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hasOwnVip, session?.access_token]);
 
   useEffect(() => {
     if (appUser?.displayName) setDisplayName(appUser.displayName);
@@ -146,7 +175,12 @@ export function Account() {
     window.location.href = import.meta.env.BASE_URL || "/";
   };
 
-  const endsAt = appUser?.subscriptionEndsAt ? new Date(appUser.subscriptionEndsAt) : null;
+  const effectiveEndsAtRaw = hasOwnVip
+    ? appUser?.subscriptionEndsAt
+    : hasSharedVip
+      ? sharedVipExpiresAt
+      : appUser?.subscriptionEndsAt;
+  const endsAt = effectiveEndsAtRaw ? new Date(effectiveEndsAtRaw) : null;
   const daysLeft = endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 86400000)) : null;
   const initial = (appUser?.displayName || appUser?.email || "U").charAt(0).toUpperCase();
 
@@ -170,7 +204,8 @@ export function Account() {
               </h1>
               {isVip ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-semibold text-black">
-                  <Star className="h-3 w-3 fill-current" /> VIP
+                  <Star className="h-3 w-3 fill-current" />{" "}
+                  {hasSharedVip && !hasOwnVip ? t("account.friend_vip_badge") : "VIP"}
                 </span>
               ) : (
                 <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
@@ -232,23 +267,58 @@ export function Account() {
         )}
       >
         {isVip ? (
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">{t("account.active_sub")}</p>
-              <p className="mt-1 font-serif text-3xl font-semibold tracking-tight md:text-4xl">
-                {daysLeft !== null ? t("account.days_left", { days: daysLeft }) : t("À vie")}
-              </p>
-              {endsAt && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {t("account.expires_at")} {format(endsAt, t("date.long"), { locale: dateLocale })}
+          <div className="space-y-4">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {hasSharedVip && !hasOwnVip
+                    ? t("account.friend_shared_active_title")
+                    : t("account.active_sub")}
                 </p>
-              )}
+                <p className="mt-1 font-serif text-3xl font-semibold tracking-tight md:text-4xl">
+                  {daysLeft !== null ? t("account.days_left", { days: daysLeft }) : t("À vie")}
+                </p>
+                {endsAt && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {t("account.expires_at")} {format(endsAt, t("date.long"), { locale: dateLocale })}
+                  </p>
+                )}
+                {hasSharedVip && !hasOwnVip && sharedVipOwnerEmail && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("account.friend_shared_active_desc", { owner: sharedVipOwnerEmail })}
+                  </p>
+                )}
+              </div>
+              <Link href="/plans">
+                <Button className="h-11 w-full rounded-full bg-amber-400 px-7 font-semibold text-black hover:bg-amber-300 sm:w-auto">
+                  {hasSharedVip && !hasOwnVip ? t("account.become_vip_now") : t("account.extend")}
+                </Button>
+              </Link>
             </div>
-            <Link href="/plans">
-              <Button className="h-11 w-full rounded-full bg-amber-400 px-7 font-semibold text-black hover:bg-amber-300 sm:w-auto">
-                {t("account.extend")}
-              </Button>
-            </Link>
+
+            {hasOwnVip && ownedFriendSummary && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs">
+                <span className="text-muted-foreground">
+                  {t("account.friend_section_title")} :{" "}
+                  <strong className="text-foreground">
+                    {ownedFriendSummary.friend_name || ownedFriendSummary.friend_email}
+                  </strong>{" "}
+                  ({ownedFriendSummary.friend_email})
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                    ownedFriendSummary.status === "active"
+                      ? "bg-emerald-500/15 text-emerald-500"
+                      : "bg-amber-400/20 text-amber-500",
+                  )}
+                >
+                  {ownedFriendSummary.status === "active"
+                    ? t("account.friend_status_accepted")
+                    : t("account.friend_status_not_accepted")}
+                </span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -396,7 +466,10 @@ export function Account() {
 
           <div>
             <h2 className={groupTitle}>{t("account.friend_section_title")}</h2>
-            <FriendProfileCard accessToken={session?.access_token} />
+            <FriendProfileCard
+              accessToken={session?.access_token}
+              onSeatChange={setOwnedFriendSummary}
+            />
           </div>
 
           <div>

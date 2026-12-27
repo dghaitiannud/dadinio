@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   ArrowDownCircle,
+  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -31,9 +32,27 @@ import { downloadAdminExport, type AdminExportFormat } from "./admin-export";
 const API_BASE = "https://api.haitiannud.com";
 const PAGE_SIZE = 50;
 
-type MemberFilter = "all" | "vip" | "vip_expired" | "expiring" | "free" | "blocked";
+type MemberFilter = "all" | "vip" | "vip_shared" | "vip_expired" | "expiring" | "free" | "blocked";
+
+interface InvitedFriendSummary {
+  seatId: string;
+  friendUserId: string | null;
+  friendEmail: string;
+  friendName: string | null;
+  status: "pending" | "active";
+  createdAt: string;
+  acceptedAt: string | null;
+}
 
 interface ExtendedAdminUser extends AdminUser {
+  effectivePlan?: "vip" | "free";
+  isSharedVip?: boolean;
+  sharedVipSeatId?: string | null;
+  sharedVipOwnerId?: string | null;
+  sharedVipOwnerEmail?: string | null;
+  sharedVipExpiresAt?: string | null;
+  sharedVipAcceptedAt?: string | null;
+  invitedFriend?: InvitedFriendSummary | null;
   blockedReason?: string | null;
   blockedAt?: string | null;
   vipDowngradedReason?: string | null;
@@ -43,6 +62,7 @@ interface ExtendedAdminUser extends AdminUser {
 interface MemberCounts {
   all: number;
   vip: number;
+  vip_shared: number;
   vip_expired: number;
   expiring: number;
   free: number;
@@ -56,7 +76,8 @@ interface PaginationState {
   totalPages: number;
 }
 
-function getVipState(u: ExtendedAdminUser): "vip_active" | "vip_expired" | "free" {
+function getVipState(u: ExtendedAdminUser): "vip_active" | "vip_shared" | "vip_expired" | "free" {
+  if (u.isSharedVip) return "vip_shared";
   if (u.plan !== "vip") return "free";
   if (!u.subscriptionEndsAt) return "vip_active";
   return new Date(u.subscriptionEndsAt).getTime() > Date.now() ? "vip_active" : "vip_expired";
@@ -83,13 +104,14 @@ export function UsersTab({ token = "" }: { token?: string }) {
   const [counts, setCounts] = useState<MemberCounts>({
     all: 0,
     vip: 0,
+    vip_shared: 0,
     vip_expired: 0,
     expiring: 0,
     free: 0,
     blocked: 0,
   });
 
-  // Moderation modals
+  // Moderation & VIP management modals
   const [blockTarget, setBlockTarget] = useState<ExtendedAdminUser | null>(null);
   const [blockReason, setBlockReason] = useState("");
   const [blockPending, setBlockPending] = useState<string | null>(null);
@@ -97,6 +119,11 @@ export function UsersTab({ token = "" }: { token?: string }) {
   const [downgradeTarget, setDowngradeTarget] = useState<ExtendedAdminUser | null>(null);
   const [downgradeReason, setDowngradeReason] = useState("");
   const [downgradePending, setDowngradePending] = useState(false);
+
+  const [grantTarget, setGrantTarget] = useState<ExtendedAdminUser | null>(null);
+  const [grantDays, setGrantDays] = useState<number>(30);
+  const [grantReason, setGrantReason] = useState("");
+  const [grantPending, setGrantPending] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -153,6 +180,7 @@ export function UsersTab({ token = "" }: { token?: string }) {
         setCounts({
           all: Number(data.counts.all) || 0,
           vip: Number(data.counts.vip) || 0,
+          vip_shared: Number(data.counts.vip_shared) || 0,
           vip_expired: Number(data.counts.vip_expired) || 0,
           expiring: Number(data.counts.expiring) || 0,
           free: Number(data.counts.free) || 0,
@@ -293,9 +321,44 @@ export function UsersTab({ token = "" }: { token?: string }) {
     }
   };
 
+  const handleConfirmGrantVip = async () => {
+    if (!grantTarget || !effectiveToken) return;
+    setGrantPending(true);
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/admin/users/${encodeURIComponent(grantTarget.id)}/grant-vip`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${effectiveToken}`,
+          },
+          body: JSON.stringify({
+            durationDays: grantDays,
+            reason: grantReason.trim() || undefined,
+          }),
+        }
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) {
+        throw new Error(data?.error || t("Erreur"));
+      }
+      toast.success(t("admin.members_grant_vip_ok", { email: grantTarget.email, days: grantDays }));
+      setGrantTarget(null);
+      setGrantReason("");
+      await loadUsers();
+    } catch (e: any) {
+      toast.error(e?.message || t("Erreur"));
+    } finally {
+      setGrantPending(false);
+    }
+  };
+
   const filterChips: Array<{ id: MemberFilter; label: string; count: number }> = [
     { id: "all", label: t("Tous"), count: counts.all },
     { id: "vip", label: t("admin.members_filter_vip"), count: counts.vip },
+    { id: "vip_shared", label: t("admin.members_filter_vip_shared"), count: counts.vip_shared },
     { id: "vip_expired", label: t("admin.members_filter_vip_expired"), count: counts.vip_expired },
     { id: "expiring", label: t("admin.members_filter_expiring"), count: counts.expiring },
     { id: "free", label: t("admin.members_filter_free"), count: counts.free },
@@ -309,6 +372,15 @@ export function UsersTab({ token = "" }: { token?: string }) {
       return (
         <span className={`inline-flex rounded-full font-semibold bg-amber-400 text-black ${sizeClass}`}>
           VIP
+        </span>
+      );
+    }
+    if (state === "vip_shared") {
+      return (
+        <span
+          className={`inline-flex rounded-full border border-emerald-500/40 bg-emerald-500/15 font-semibold text-emerald-500 ${sizeClass}`}
+        >
+          {t("admin.members_plan_vip_shared")}
         </span>
       );
     }
@@ -420,122 +492,193 @@ export function UsersTab({ token = "" }: { token?: string }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users.map((u) => (
-                      <TableRow key={u.id} className={u.blocked ? "opacity-75" : ""}>
-                        <TableCell>
-                          <div className="font-medium">{u.email}</div>
-                          {u.displayName && (
-                            <div className="text-xs text-muted-foreground">{u.displayName}</div>
-                          )}
-                          {u.blocked && u.blockedReason && (
-                            <div className="mt-0.5 text-xs text-destructive">
-                              {t("admin.members_block_reason_prefix")} {u.blockedReason}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>{renderPlanBadge(u)}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {u.subscriptionEndsAt ? format(new Date(u.subscriptionEndsAt), "dd/MM/yyyy") : "-"}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {u.createdAt ? format(new Date(u.createdAt), "dd/MM/yyyy") : "-"}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {u.blocked ? (
-                            <span className="font-semibold text-destructive">{t("Bloqué")}</span>
-                          ) : (
-                            t("Actif")
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center justify-end gap-1">
-                            {u.plan === "vip" && (
+                    {users.map((u) => {
+                      const canDowngrade = u.plan === "vip" || u.isSharedVip === true;
+                      return (
+                        <TableRow key={u.id} className={u.blocked ? "opacity-75" : ""}>
+                          <TableCell>
+                            <div className="font-medium">{u.email}</div>
+                            {u.displayName && (
+                              <div className="text-xs text-muted-foreground">{u.displayName}</div>
+                            )}
+                            {u.isSharedVip && u.sharedVipOwnerEmail && (
+                              <div className="mt-0.5 text-xs text-emerald-500">
+                                {t("admin.members_invited_by", { email: u.sharedVipOwnerEmail })}
+                              </div>
+                            )}
+                            {u.invitedFriend && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                {t("admin.members_has_invited_friend", {
+                                  email: u.invitedFriend.friendEmail,
+                                  status:
+                                    u.invitedFriend.status === "active"
+                                      ? t("account.friend_status_accepted")
+                                      : t("account.friend_status_not_accepted"),
+                                })}
+                              </div>
+                            )}
+                            {u.blocked && u.blockedReason && (
+                              <div className="mt-0.5 text-xs text-destructive">
+                                {t("admin.members_block_reason_prefix")} {u.blockedReason}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>{renderPlanBadge(u)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {u.subscriptionEndsAt ? format(new Date(u.subscriptionEndsAt), "dd/MM/yyyy") : "-"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {u.createdAt ? format(new Date(u.createdAt), "dd/MM/yyyy") : "-"}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {u.blocked ? (
+                              <span className="font-semibold text-destructive">{t("Bloqué")}</span>
+                            ) : (
+                              t("Actif")
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                              {!u.blocked && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setGrantTarget(u);
+                                    setGrantDays(30);
+                                    setGrantReason("");
+                                  }}
+                                  className="text-emerald-500 hover:text-emerald-400"
+                                >
+                                  <Star className="mr-1 h-3.5 w-3.5" />
+                                  {t("admin.members_grant_vip_btn")}
+                                </Button>
+                              )}
+                              {canDowngrade && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setDowngradeTarget(u);
+                                    setDowngradeReason("");
+                                  }}
+                                  className="text-amber-500 hover:text-amber-400"
+                                >
+                                  <ArrowDownCircle className="mr-1 h-3.5 w-3.5" />
+                                  {u.isSharedVip
+                                    ? t("admin.members_revoke_shared_vip_btn")
+                                    : t("admin.members_downgrade_btn")}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => {
-                                  setDowngradeTarget(u);
-                                  setDowngradeReason("");
-                                }}
-                                className="text-amber-500 hover:text-amber-400"
+                                onClick={() => handleBlockButtonClick(u)}
+                                disabled={blockPending === u.id || appUser?.id === u.id}
+                                className={u.blocked ? "text-emerald-500" : "text-destructive"}
                               >
-                                <ArrowDownCircle className="mr-1 h-3.5 w-3.5" />
-                                {t("admin.members_downgrade_btn")}
+                                {u.blocked ? t("Débloquer") : t("Bloquer")}
                               </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleBlockButtonClick(u)}
-                              disabled={blockPending === u.id || appUser?.id === u.id}
-                              className={u.blocked ? "text-emerald-500" : "text-destructive"}
-                            >
-                              {u.blocked ? t("Débloquer") : t("Bloquer")}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
 
               {/* Mobile cards */}
               <div className="space-y-3 md:hidden">
-                {users.map((u) => (
-                  <div
-                    key={u.id}
-                    className={`rounded-xl border border-border p-4 space-y-2 ${u.blocked ? "opacity-80" : ""}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold">{u.email}</div>
-                        {u.displayName && (
-                          <div className="text-xs text-muted-foreground">{u.displayName}</div>
-                        )}
+                {users.map((u) => {
+                  const canDowngrade = u.plan === "vip" || u.isSharedVip === true;
+                  return (
+                    <div
+                      key={u.id}
+                      className={`rounded-xl border border-border p-4 space-y-2 ${u.blocked ? "opacity-80" : ""}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold">{u.email}</div>
+                          {u.displayName && (
+                            <div className="text-xs text-muted-foreground">{u.displayName}</div>
+                          )}
+                          {u.isSharedVip && u.sharedVipOwnerEmail && (
+                            <div className="mt-0.5 text-xs text-emerald-500">
+                              {t("admin.members_invited_by", { email: u.sharedVipOwnerEmail })}
+                            </div>
+                          )}
+                          {u.invitedFriend && (
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              {t("admin.members_has_invited_friend", {
+                                email: u.invitedFriend.friendEmail,
+                                status:
+                                  u.invitedFriend.status === "active"
+                                    ? t("account.friend_status_accepted")
+                                    : t("account.friend_status_not_accepted"),
+                              })}
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0">{renderPlanBadge(u, true)}</div>
                       </div>
-                      <div className="shrink-0">{renderPlanBadge(u, true)}</div>
-                    </div>
-                    {u.blocked && u.blockedReason && (
-                      <div className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
-                        {t("admin.members_block_reason_prefix")} {u.blockedReason}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>
-                        {u.subscriptionEndsAt
-                          ? `${t("account.expires_at")} ${format(new Date(u.subscriptionEndsAt), "dd/MM/yyyy")}`
-                          : u.createdAt
-                            ? format(new Date(u.createdAt), "dd/MM/yyyy")
-                            : "-"}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {u.plan === "vip" && (
+                      {u.blocked && u.blockedReason && (
+                        <div className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                          {t("admin.members_block_reason_prefix")} {u.blockedReason}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          {u.subscriptionEndsAt
+                            ? `${t("account.expires_at")} ${format(new Date(u.subscriptionEndsAt), "dd/MM/yyyy")}`
+                            : u.createdAt
+                              ? format(new Date(u.createdAt), "dd/MM/yyyy")
+                              : "-"}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {!u.blocked && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setGrantTarget(u);
+                                setGrantDays(30);
+                                setGrantReason("");
+                              }}
+                              className="h-8 px-2 text-xs text-emerald-500"
+                            >
+                              {t("admin.members_grant_vip_btn")}
+                            </Button>
+                          )}
+                          {canDowngrade && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setDowngradeTarget(u);
+                                setDowngradeReason("");
+                              }}
+                              className="h-8 px-2 text-xs text-amber-500"
+                            >
+                              {u.isSharedVip
+                                ? t("admin.members_revoke_shared_vip_btn")
+                                : t("admin.members_downgrade_btn")}
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => {
-                              setDowngradeTarget(u);
-                              setDowngradeReason("");
-                            }}
-                            className="h-8 px-2 text-xs text-amber-500"
+                            onClick={() => handleBlockButtonClick(u)}
+                            disabled={blockPending === u.id || appUser?.id === u.id}
+                            className={`h-8 px-2 text-xs ${u.blocked ? "text-emerald-500" : "text-destructive"}`}
                           >
-                            {t("admin.members_downgrade_btn")}
+                            {u.blocked ? t("Débloquer") : t("Bloquer")}
                           </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleBlockButtonClick(u)}
-                          disabled={blockPending === u.id || appUser?.id === u.id}
-                          className={`h-8 px-2 text-xs ${u.blocked ? "text-emerald-500" : "text-destructive"}`}
-                        >
-                          {u.blocked ? t("Débloquer") : t("Bloquer")}
-                        </Button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -642,6 +785,61 @@ export function UsersTab({ token = "" }: { token?: string }) {
               className="bg-amber-400 text-black hover:bg-amber-300"
             >
               {t("admin.members_downgrade_confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Grant / Extend personal VIP modal */}
+      <Dialog open={!!grantTarget} onOpenChange={(open) => !open && setGrantTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("admin.members_grant_vip_modal_title")}</DialogTitle>
+            <DialogDescription>
+              {t("admin.members_grant_vip_modal_desc", { email: grantTarget?.email || "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>{t("admin.members_grant_vip_duration_label")}</Label>
+              <div className="flex flex-wrap gap-2">
+                {[7, 30, 90, 365].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => setGrantDays(days)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      grantDays === days
+                        ? "border-amber-400 bg-amber-400 text-black"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {days} {t("jours")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="grant-reason-input">{t("admin.members_grant_vip_note_label")}</Label>
+              <Input
+                id="grant-reason-input"
+                value={grantReason}
+                onChange={(e) => setGrantReason(e.target.value)}
+                placeholder={t("admin.members_grant_vip_note_placeholder")}
+                maxLength={400}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGrantTarget(null)} disabled={grantPending}>
+              {t("Annuler")}
+            </Button>
+            <Button
+              onClick={handleConfirmGrantVip}
+              disabled={grantPending}
+              className="bg-amber-400 text-black hover:bg-amber-300"
+            >
+              {t("admin.members_grant_vip_confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
