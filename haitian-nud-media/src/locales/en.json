@@ -845,6 +845,7 @@
   "account.friend_revoked": "VIP Friend Profile access revoked.",
   "account.friend_pending_invite_title": "You received a VIP Friend Profile invitation",
   "account.friend_pending_invite_desc": "Accept this invitation to activate shared VIP benefits on this account.",
+  "account.friend_login_hint": "Sign in or create an account with the invited email address to activate your VIP Friend Profile.",
   "account.friend_accept_btn": "Accept VIP invitation",
   "account.friend_invite_accepted": "VIP Friend Profile activated.",
   "account.friend_shared_active_title": "Shared VIP access active",

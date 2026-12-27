@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { useSiteSettings } from "@/lib/site-settings";
@@ -213,7 +214,7 @@ export function Plans() {
 
   const goToPayment = () => {
     if (!isSignedIn) {
-      setLocation("/login");
+      setLocation(buildLoginUrl("/plans"));
       return;
     }
     setStep("payment");

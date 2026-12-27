@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -102,7 +103,7 @@ export function DownloadsPage() {
           </div>
           <h2 className="font-serif text-2xl font-semibold">{t("downloads.vip_only_title")}</h2>
           <p className="mt-2 text-muted-foreground">{t("downloads.login_required_desc")}</p>
-          <Link href="/login">
+          <Link href={buildLoginUrl("/downloads")}>
             <Button className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300">
               {t("Se connecter")}
             </Button>

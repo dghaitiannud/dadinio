@@ -845,6 +845,7 @@
   "account.friend_revoked": "Accès Profil Ami VIP révoqué.",
   "account.friend_pending_invite_title": "Vous avez reçu une invitation Profil Ami VIP",
   "account.friend_pending_invite_desc": "Acceptez cette invitation pour activer vos avantages VIP partagés sur ce compte.",
+  "account.friend_login_hint": "Connectez-vous ou créez un compte avec l’adresse email invitée pour activer votre Profil Ami VIP.",
   "account.friend_accept_btn": "Accepter l’invitation VIP",
   "account.friend_invite_accepted": "Profil Ami VIP activé avec succès.",
   "account.friend_shared_active_title": "Accès VIP partagé actif",

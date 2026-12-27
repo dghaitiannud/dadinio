@@ -2,6 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { useSiteSettings } from "@/lib/site-settings";
 import { Redirect } from "wouter";
 import { supabase } from "@/lib/supabase";
@@ -9,7 +10,7 @@ import MuxPlayer from "@mux/mux-player-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Send, Radio, Users, Volume2, VolumeX, ExternalLink, MessageSquareLock } from "lucide-react";
+import { Send, Radio, Users, Volume2, VolumeX, ExternalLink, MessageSquareLock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ interface ChatMessage {
 
 export function Live() {
   const { t } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, isLoading: authLoading, appUser } = useAuth();
   const { settings } = useSiteSettings();
   const [isActive, setIsActive] = useState(false);
   const [playbackId, setPlaybackId] = useState<string | null>(null);
@@ -148,8 +149,16 @@ export function Live() {
     setInputText("");
   };
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[70vh] w-full items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   if (!isSignedIn) {
-    return <Redirect to="/login" />;
+    return <Redirect to={buildLoginUrl("/live")} />;
   }
 
   return (
