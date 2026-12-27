@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export function Header() {
   const { t } = useTranslation();
-  const { isSignedIn, user, appUser, signOut } = useAuth();
+  const { isSignedIn, isVip, user, appUser, signOut } = useAuth();
   const [location] = useLocation();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
   const loginHref = buildLoginUrl(getCurrentRelativeUrl());
@@ -120,7 +120,7 @@ export function Header() {
             <Search className="h-5 w-5" />
           </Link>
           <div className="hidden md:block"><PwaInstallButton /></div>
-          {appUser?.plan !== "vip" && (
+          {!isVip && (
             <Link
               href="/plans"
               className="hidden h-8 items-center rounded-full bg-amber-400 px-4 text-sm font-semibold text-black transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:inline-flex"
@@ -133,7 +133,7 @@ export function Header() {
               <Avatar
                 className={cn(
                   "h-8 w-8",
-                  appUser?.plan === "vip" && "ring-2 ring-amber-400 ring-offset-2 ring-offset-background",
+                  isVip && "ring-2 ring-amber-400 ring-offset-2 ring-offset-background",
                 )}
               >
                 <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">

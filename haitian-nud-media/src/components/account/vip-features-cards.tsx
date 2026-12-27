@@ -133,22 +133,33 @@ interface OwnedFriendSeat {
   status: "pending" | "active";
   created_at: string;
   accepted_at: string | null;
+  shared_expires_at?: string | null;
 }
 
-export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
+export function FriendProfileCard({
+  accessToken,
+  onSeatChange,
+}: {
+  accessToken?: string;
+  onSeatChange?: (seat: OwnedFriendSeat | null) => void;
+}) {
   const { t } = useTranslation();
-  const { hasOwnVip, hasSharedVip, sharedVipOwnerEmail } = useAuth();
+  const { appUser, hasOwnVip, hasSharedVip, sharedVipOwnerEmail, sharedVipExpiresAt } = useAuth();
 
   const [ownedSeat, setOwnedSeat] = useState<OwnedFriendSeat | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [friendEmail, setFriendEmail] = useState("");
   const [friendName, setFriendName] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const loadSeat = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/vip/friend-profile`, {
@@ -156,13 +167,16 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok) {
-        setOwnedSeat(data.ownedSeat ?? null);
+        const seat: OwnedFriendSeat | null = data.ownedSeat ?? null;
+        setOwnedSeat(seat);
         setInviteUrl(data.inviteUrl ?? null);
+        onSeatChange?.(seat);
       }
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
-  }, [accessToken]);
+  }, [accessToken, onSeatChange]);
 
   useEffect(() => {
     void loadSeat();
@@ -212,6 +226,7 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
       toast.success(t("account.friend_revoked"));
       setOwnedSeat(null);
       setInviteUrl(null);
+      onSeatChange?.(null);
     } catch (err: any) {
       toast.error(err?.message || t("Erreur"));
     } finally {
@@ -231,18 +246,40 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
     }
   };
 
+  const ownerExpiryRaw = ownedSeat?.shared_expires_at ?? appUser?.subscriptionEndsAt ?? null;
+  const ownerExpiryLabel = ownerExpiryRaw ? format(new Date(ownerExpiryRaw), "dd/MM/yyyy") : null;
+  const sharedExpiryLabel = sharedVipExpiresAt ? format(new Date(sharedVipExpiresAt), "dd/MM/yyyy") : null;
+
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-      {hasSharedVip && !hasOwnVip && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
-          <div className="font-semibold text-foreground">{t("account.friend_shared_active_title")}</div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("account.friend_shared_active_desc", { owner: sharedVipOwnerEmail || "VIP" })}
-          </p>
+      {hasSharedVip && !hasOwnVip ? (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+            <div className="font-semibold text-foreground">{t("account.friend_shared_active_title")}</div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("account.friend_shared_active_desc", { owner: sharedVipOwnerEmail || "VIP" })}
+            </p>
+            {sharedExpiryLabel && (
+              <p className="mt-1.5 text-xs font-medium text-foreground">
+                {t("account.friend_shared_expires_same", { date: sharedExpiryLabel })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/30 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <p className="text-xs text-muted-foreground">
+                {t("account.friend_shared_cannot_invite")}
+              </p>
+            </div>
+            <Link href="/plans" className="shrink-0">
+              <Button size="sm" variant="outline" className="rounded-full text-xs">
+                {t("nav.become_vip")}
+              </Button>
+            </Link>
+          </div>
         </div>
-      )}
-
-      {!hasOwnVip ? (
+      ) : !hasOwnVip ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
@@ -259,39 +296,85 @@ export function FriendProfileCard({ accessToken }: { accessToken?: string }) {
             </Button>
           </Link>
         </div>
+      ) : !loadedOnce && loading ? (
+        <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          <span>{t("common.loading")}</span>
+        </div>
       ) : ownedSeat ? (
         <div className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold">{ownedSeat.friend_name || ownedSeat.friend_email}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    ownedSeat.status === "active"
-                      ? "bg-emerald-500/15 text-emerald-500"
-                      : "bg-amber-400/20 text-amber-500"
-                  }`}
-                >
+          <div
+            className={`rounded-xl border p-4 ${
+              ownedSeat.status === "active"
+                ? "border-emerald-500/35 bg-emerald-500/10"
+                : "border-amber-400/40 bg-amber-400/10"
+            }`}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    {ownedSeat.friend_name || ownedSeat.friend_email}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      ownedSeat.status === "active"
+                        ? "bg-emerald-500/20 text-emerald-500"
+                        : "bg-amber-400/25 text-amber-500"
+                    }`}
+                  >
+                    {ownedSeat.status === "active"
+                      ? t("account.friend_status_accepted")
+                      : t("account.friend_status_not_accepted")}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">{ownedSeat.friend_email}</p>
+                <p className="pt-1 text-xs text-foreground">
                   {ownedSeat.status === "active"
-                    ? t("account.friend_status_active")
-                    : t("account.friend_status_pending")}
-                </span>
+                    ? ownerExpiryLabel
+                      ? t("account.friend_accepted_detail_with_date", { date: ownerExpiryLabel })
+                      : t("account.friend_accepted_detail")
+                    : t("account.friend_pending_detail")}
+                </p>
+                {ownedSeat.status === "active" && ownedSeat.accepted_at && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("account.friend_accepted_on", {
+                      date: format(new Date(ownedSeat.accepted_at), "dd/MM/yyyy HH:mm"),
+                    })}
+                  </p>
+                )}
               </div>
-              <p className="text-xs text-muted-foreground">{ownedSeat.friend_email}</p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {ownedSeat.status === "pending" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={loading || submitting}
+                    onClick={() => void loadSeat()}
+                    className="rounded-full text-xs"
+                  >
+                    <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                    {t("Actualiser")}
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={submitting}
+                  onClick={handleRevoke}
+                  className="w-fit rounded-full text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  {ownedSeat.status === "active"
+                    ? t("account.friend_revoke_btn")
+                    : t("account.friend_cancel_invite_btn")}
+                </Button>
+              </div>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={submitting}
-              onClick={handleRevoke}
-              className="w-fit rounded-full text-destructive hover:text-destructive"
-            >
-              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              {t("account.friend_revoke_btn")}
-            </Button>
           </div>
 
-          {inviteUrl && (
+          {inviteUrl && ownedSeat.status === "pending" && (
             <div className="flex gap-2">
               <Input value={inviteUrl} readOnly className="h-9 bg-background font-mono text-xs" />
               <Button variant="outline" size="sm" onClick={copyInviteLink} className="h-9 rounded-full px-3">

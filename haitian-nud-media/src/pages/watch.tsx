@@ -193,6 +193,35 @@ export function Watch() {
     setLocation("/plans");
   };
 
+  const authorizeVipDownload = async (videoId: string, accessToken: string): Promise<{ url: string }> => {
+    try {
+      const apiRes = await fetch("https://api.haitiannud.com/api/vip/downloads/authorize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ videoId }),
+      });
+      const payload = await apiRes.json().catch(() => null);
+      if (apiRes.ok && payload?.ok && typeof payload.url === "string") {
+        return { url: payload.url };
+      }
+      if (apiRes.status === 403 && payload?.code === "VIP_REQUIRED") {
+        throw new Error("vip_required");
+      }
+      if (apiRes.status === 403 && payload?.code === "ACCOUNT_BLOCKED") {
+        throw new Error("account_blocked");
+      }
+    } catch (err: any) {
+      if (err?.message === "vip_required" || err?.message === "account_blocked") {
+        throw err;
+      }
+    }
+    return requestDownload(videoId, appUser!.id, true, 0);
+  };
+
   const handleDownload = async () => {
     if (!id) return;
     if (!isSignedIn || !appUser || !session?.access_token) {
@@ -209,7 +238,7 @@ export function Watch() {
     const toastId = toast.loading(t("Démarrage du téléchargement..."));
 
     try {
-      const res = await requestDownload(id, appUser.id, true, 0);
+      const res = await authorizeVipDownload(id, session.access_token);
       const rawDownloadUrl = res.url || video?.videoUrl;
 
       if (!rawDownloadUrl) {
@@ -273,7 +302,7 @@ export function Watch() {
     const toastId = toast.loading(t("Démarrage de la sauvegarde offline..."));
 
     try {
-      const res = await requestDownload(id, appUser.id, true, 0);
+      const res = await authorizeVipDownload(id, session.access_token);
       const rawUrl = res.url || video.videoUrl;
       const proxiedVideoUrl = getProxyVideoUrl(rawUrl);
 
