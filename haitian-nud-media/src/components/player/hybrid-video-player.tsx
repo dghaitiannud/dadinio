@@ -124,6 +124,7 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
   const [levels, setLevels] = useState<QualityLevel[]>([]);
   const [currentQualityIndex, setCurrentQualityIndex] = useState<number>(-1);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [isLooping, setIsLooping] = useState<boolean>(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [autoTargetHeight, setAutoTargetHeight] = useState<number | null>(null);
 
@@ -404,23 +405,24 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         ref={videoRef}
         poster={poster}
         controls
+        loop={isLooping}
         preload={isVip ? "auto" : "metadata"}
         playsInline
         onTimeUpdate={handleVideoTimeUpdate}
-        className="w-full h-full object-contain rounded-xl">
+        className="w-full h-full object-contain sm:rounded-xl">
         
         {streamType === "mp4" && <source src={activeSrc} type="video/mp4" />}
       </video>
 
       {(isFallbackActive || streamType === "hls" && currentLevelResolution) &&
-      <div className="absolute top-3 left-3 z-20 pointer-events-none opacity-80 flex items-center gap-1.5">
+      <div className="absolute top-3 left-3 z-20 pointer-events-none opacity-90 flex items-center gap-1.5">
           {isFallbackActive &&
-        <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-black/60 backdrop-blur-sm text-zinc-300 border border-white/10">
+        <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-sm text-zinc-200 border border-white/15">
               {t("MP4 (Secours)")}
             </span>
         }
           {streamType === "hls" && currentLevelResolution &&
-        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/80 backdrop-blur-sm text-white">
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-sm text-white border border-white/15 tabular-nums">
               {currentLevelResolution}
             </span>
         }
@@ -436,6 +438,11 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         autoTargetHeight={autoTargetHeight}
         isVip={isVip}
         maxFreeHeight={FREE_MAX_HEIGHT}
+        isLooping={isLooping}
+        onToggleLoop={(nextLoop) => {
+          setIsLooping(nextLoop);
+          if (videoRef.current) videoRef.current.loop = nextLoop;
+        }}
         onRequestUpgrade={() => setLocation("/plans")}
         changeQuality={(idx) => {
           setShowSettingsMenu(false);

@@ -1,124 +1,138 @@
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
-import { Home, Star, User, Download, Radio, Sparkles } from "lucide-react";
+import { motion } from "framer-motion";
+import { Home, Clapperboard, Images, Radio, User } from "lucide-react";
+import { MOTION_SPRINGS } from "@/components/motion/primitives";
+import { cn } from "@/lib/utils";
 
+interface NavItem {
+  id: string;
+  href: string;
+  labelKey: string;
+  fallbackLabel: string;
+  icon: typeof Home;
+  match: (loc: string) => boolean;
+  isLive?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: "home",
+    href: "/",
+    labelKey: "common.home",
+    fallbackLabel: "Accueil",
+    icon: Home,
+    match: (loc) => loc === "/",
+  },
+  {
+    id: "shorts",
+    href: "/shorts",
+    labelKey: "nav.shorts",
+    fallbackLabel: "Shorts",
+    icon: Clapperboard,
+    match: (loc) => loc.startsWith("/shorts"),
+  },
+  {
+    id: "photos",
+    href: "/photos",
+    labelKey: "nav.photos",
+    fallbackLabel: "Photos",
+    icon: Images,
+    match: (loc) => loc === "/photos" || loc.startsWith("/photos/"),
+  },
+  {
+    id: "live",
+    href: "/live",
+    labelKey: "common.live",
+    fallbackLabel: "Direct",
+    icon: Radio,
+    match: (loc) => loc.startsWith("/live"),
+    isLive: true,
+  },
+  {
+    id: "account",
+    href: "/account",
+    labelKey: "common.account",
+    fallbackLabel: "Compte",
+    icon: User,
+    match: (loc) => loc.startsWith("/account") || loc.startsWith("/downloads"),
+  },
+];
+
+/**
+ * Floating Liquid Glass Pill Bottom Navigation (Mobile only).
+ * - VIP route (/plans) is intentionally excluded from the bottom navigation.
+ * - Replaced VIP slot with Shorts and promoted Photos to first-class navigation.
+ * - Downloads & Favorites are promoted as top quick-tiles inside /account.
+ */
 export function BottomNav() {
   const { t } = useTranslation();
   const [location] = useLocation();
 
-  const isVipActive = location === '/plans';
+  // Hide inside fullscreen photo catalog viewer on mobile (e.g. /photos/dafca)
+  if (/^\/photos\/.+/.test(location)) {
+    return null;
+  }
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-2 pb-safe">
-      <nav className="mx-auto max-w-md bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60 border border-border/60 shadow-2xl rounded-t-2xl px-1 pt-1.5 pb-1">
-        <div className="flex justify-around items-center h-14">
-          
-          {/* ACCUEIL */}
-          <Link 
-            href="/" 
-            className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
-              location === '/' 
-                ? 'text-primary font-semibold' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Home className={`h-5 w-5 transition-transform duration-200 ${location === '/' ? 'scale-110' : ''}`} />
-            <span className="text-[10px] mt-1 font-medium">{t('common.home')}</span>
-            {location === '/' && (
-              <span className="absolute bottom-0 w-8 h-0.5 bg-primary rounded-full animate-in fade-in zoom-in-50" />
-            )}
-          </Link>
+    <div className="pointer-events-none fixed inset-x-0 bottom-safe-offset z-50 flex justify-center px-3 md:hidden">
+      <nav
+        aria-label={t("nav.mobile_navigation", { defaultValue: "Navigation principale" })}
+        className="liquid-glass pointer-events-auto flex w-full max-w-[392px] items-center justify-between gap-0.5 rounded-full p-1.5"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active = item.match(location);
+          const Icon = item.icon;
+          const label = t(item.labelKey, { defaultValue: item.fallbackLabel });
 
-          {/* EN DIRECT */}
-          <Link 
-            href="/live"
-            className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
-              location === '/live' 
-                ? 'text-red-500 font-bold' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <div className="relative">
-              <Radio className={`h-5 w-5 transition-transform duration-200 ${location === '/live' ? 'scale-110 text-red-500' : ''}`} />
-              <span className="absolute -top-1 -right-1.5 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-background"></span>
-              </span>
-            </div>
-            <span className="text-[10px] mt-1 font-medium">{t('nav.live_stream')}</span>
-            {location === '/live' && (
-              <span className="absolute bottom-0 w-8 h-0.5 bg-red-500 rounded-full animate-in fade-in zoom-in-50" />
-            )}
-          </Link>
-
-          {/* VIP (BOUTON STAR ANIME & ATTIRANT) */}
-          <Link 
-            href="/plans" 
-            className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
-              isVipActive 
-                ? 'text-yellow-400 font-bold' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <div className="relative flex items-center justify-center">
-              {/* Halos de lumière dorée en arrière-plan */}
-              <div className="absolute inset-0 bg-yellow-500/20 rounded-full blur-md animate-pulse" />
-              
-              <div className="relative">
-                <Star 
-                  className={`h-5 w-5 fill-yellow-400/20 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.8)] transition-transform duration-300 ${
-                    isVipActive ? 'scale-125 rotate-12 fill-yellow-400' : 'animate-bounce'
-                  }`} 
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex min-h-[48px] flex-1 flex-col items-center justify-center rounded-full px-1 py-1.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                active
+                  ? "text-foreground"
+                  : "text-foreground/60 hover:text-foreground/90"
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="liquid-nav-active-pill"
+                  transition={MOTION_SPRINGS.snappy}
+                  className="liquid-glass-active-pill absolute inset-0 rounded-full"
                 />
-                <Sparkles className="absolute -top-2 -right-2 h-3 w-3 text-amber-300 animate-spin" style={{ animationDuration: '4s' }} />
-              </div>
+              )}
 
-              {/* Badge HOT / VIP */}
-              <span className="absolute -top-3.5 -right-3 bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-extrabold text-[8px] px-1.5 py-0.2 rounded-full shadow-lg border border-yellow-200 tracking-wider">
-                VIP
+              <span className="relative z-10 flex items-center justify-center">
+                <Icon
+                  className={cn(
+                    "h-[20px] w-[20px] transition-transform duration-150",
+                    active ? "scale-105" : "scale-100",
+                    item.isLive && active && "text-live"
+                  )}
+                  strokeWidth={active ? 2.25 : 1.75}
+                />
+                {item.isLive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-live ring-2 ring-background/80"
+                  />
+                )}
               </span>
-            </div>
-            <span className={`text-[10px] mt-1 font-semibold ${isVipActive ? 'text-yellow-400' : 'text-yellow-400/90'}`}>
-              {t('common.vip')}
-            </span>
-            {isVipActive && (
-              <span className="absolute bottom-0 w-8 h-0.5 bg-yellow-400 rounded-full animate-in fade-in zoom-in-50" />
-            )}
-          </Link>
 
-          {/* TÉLÉCHARGEMENTS */}
-          <Link 
-            href="/downloads" 
-            className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
-              location === '/downloads' 
-                ? 'text-primary font-semibold' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Download className={`h-5 w-5 transition-transform duration-200 ${location === '/downloads' ? 'scale-110' : ''}`} />
-            <span className="text-[10px] mt-1 font-medium">{t('common.downloads')}</span>
-            {location === '/downloads' && (
-              <span className="absolute bottom-0 w-8 h-0.5 bg-primary rounded-full animate-in fade-in zoom-in-50" />
-            )}
-          </Link>
-
-          {/* COMPTE */}
-          <Link 
-            href="/account"
-            className={`relative flex flex-col items-center justify-center flex-1 h-full rounded-xl transition-all duration-200 ${
-              location.startsWith('/account') || location.startsWith('/login') 
-                ? 'text-primary font-semibold' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <User className={`h-5 w-5 transition-transform duration-200 ${location.startsWith('/account') || location.startsWith('/login') ? 'scale-110' : ''}`} />
-            <span className="text-[10px] mt-1 font-medium">{t('common.account')}</span>
-            {(location.startsWith('/account') || location.startsWith('/login')) && (
-              <span className="absolute bottom-0 w-8 h-0.5 bg-primary rounded-full animate-in fade-in zoom-in-50" />
-            )}
-          </Link>
-
-        </div>
+              <span
+                className={cn(
+                  "relative z-10 mt-0.5 max-w-full truncate text-[10px] leading-tight tracking-tight",
+                  active ? "font-semibold" : "font-medium"
+                )}
+              >
+                {label}
+              </span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

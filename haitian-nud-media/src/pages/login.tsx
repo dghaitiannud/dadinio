@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertCircle, Ban, Loader2, MailCheck } from "lucide-react";
 import { AuthShell, AuthField, authPrimaryButton } from "@/components/auth-shell";
+import { DiscreteTabs } from "@/components/motion/primitives";
 import { cn } from "@/lib/utils";
 
 export function LoginPage() {
@@ -184,31 +185,25 @@ export function LoginPage() {
         </button>
       }
     >
-      <div role="tablist" className="mb-6 grid grid-cols-2 rounded-full bg-muted p-1 text-sm">
-        {(["signin", "signup"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => {
-              setMode(m);
-              setFormError(null);
-            }}
-            className={cn(
-              "rounded-full py-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
-              mode === m ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {m === "signin" ? t("nav.login") : t("Inscription")}
-          </button>
-        ))}
-      </div>
+      <DiscreteTabs
+        items={[
+          { id: "signin", label: t("nav.login") },
+          { id: "signup", label: t("Inscription") },
+        ]}
+        value={mode}
+        onChange={(next) => {
+          setMode(next);
+          setFormError(null);
+        }}
+        layoutId="login-mode-tabs"
+        fullWidth
+        className="mb-6"
+      />
 
       {pendingInvite && (
         <div
           role="status"
-          className="mb-5 rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 text-sm"
+          className="mb-5 rounded-xl border border-vip-border bg-vip-subtle p-4 text-sm"
         >
           <p className="font-semibold text-foreground">
             {t("account.friend_pending_invite_title")}
