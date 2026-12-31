@@ -993,5 +993,13 @@
   "shorts.page_subtitle": "Yon fil vètikal rapid an 9:16 pou dekouvri ekstrè eksklizif ak kreyatè yo nan kèk segonn.",
   "shorts.notify_me": "Aktive alèt lansman",
   "shorts.empty_title": "Fil Shorts la ap rive talè konsa",
-  "shorts.empty_desc": "Ekip nou an ap prepare nouvo eksperyans videyo vètikal la. Pandan n ap tann, dekouvri videyo konplè yo ak nouvo katalòg foto yo."
+  "shorts.empty_desc": "Ekip nou an ap prepare nouvo eksperyans videyo vètikal la. Pandan n ap tann, dekouvri videyo konplè yo ak nouvo katalòg foto yo.",
+  "home.show_less": "Montre mwens",
+  "home.show_all_videos": "Wè tout videyo yo ({{count}})",
+  "watch.up_next": "Pwochen videyo yo",
+  "watch.sort_newest": "Pi resan",
+  "watch.sort_oldest": "Pi ansyen",
+  "watch.load_more_comments": "Montre plis kòmantè ({{count}})",
+  "watch.comments_empty_hint": "Pataje opinyon ou ak kominote a.",
+  "watch.show_more": "Montre plis"
 }

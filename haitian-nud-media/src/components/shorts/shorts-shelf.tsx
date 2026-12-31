@@ -94,6 +94,7 @@ export function ShortsShelf({ videos = [], className }: ShortsShelfProps) {
                     src={video.thumbnailUrl || "/logo.jpg"}
                     alt={video.title}
                     loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/15" />

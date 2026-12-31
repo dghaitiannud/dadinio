@@ -993,5 +993,13 @@
   "shorts.page_subtitle": "Un feed vertical rápido en 9:16 para descubrir clips exclusivos y creadores en segundos.",
   "shorts.notify_me": "Activar alertas de lanzamiento",
   "shorts.empty_title": "El feed de Shorts llegará muy pronto",
-  "shorts.empty_desc": "Nuestro equipo está ultimando la experiencia vertical en pantalla completa. Mientras tanto, explora los videos completos y los nuevos catálogos de fotos."
+  "shorts.empty_desc": "Nuestro equipo está ultimando la experiencia vertical en pantalla completa. Mientras tanto, explora los videos completos y los nuevos catálogos de fotos.",
+  "home.show_less": "Mostrar menos",
+  "home.show_all_videos": "Ver todos los videos ({{count}})",
+  "watch.up_next": "A continuación",
+  "watch.sort_newest": "Más recientes",
+  "watch.sort_oldest": "Más antiguos",
+  "watch.load_more_comments": "Mostrar más comentarios ({{count}})",
+  "watch.comments_empty_hint": "Comparte tu opinión con la comunidad.",
+  "watch.show_more": "Mostrar más"
 }

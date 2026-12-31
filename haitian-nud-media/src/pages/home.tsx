@@ -1,19 +1,21 @@
 import { useTranslation } from "react-i18next";
-import { useState, useEffect, useMemo } from "react";
-import { getVideos, getBannerVideo, type Video } from "@/lib/supabase-db";
-import { fetchPhotoCatalogs, type PhotoCatalogSummary } from "@/lib/cloud-library";
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getVideos, getBannerVideo } from "@/lib/supabase-db";
+import { fetchPhotoCatalogs } from "@/lib/cloud-library";
 import { VideoCard } from "@/components/video-card";
 import { PhotoCatalogCard } from "@/components/photos/photo-catalog-card";
 import { ShortsShelf } from "@/components/shorts/shorts-shelf";
-import { DiscreteTabs } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
 import { useLocation, Link } from "wouter";
-import { Play } from "lucide-react";
+import { Play, ChevronDown, ChevronUp } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
-type TabId = "all" | "video" | "photo";
+type SortMode = "recent" | "views";
+
+const INITIAL_VIDEO_COUNT = 8;
 
 function extractViews(item: any): number {
   if (!item) return 0;
@@ -24,22 +26,6 @@ function extractViews(item: any): number {
 
 function timeOf(item: any): number {
   return new Date(item.created_at || item.createdAt || 0).getTime();
-}
-
-function SectionHeader({ title, href, more }: { title: string; href?: string; more?: string }) {
-  return (
-    <div className="mb-5 flex items-baseline justify-between gap-4">
-      <h2 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">{title}</h2>
-      {href && more && (
-        <Link
-          href={href}
-          className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-        >
-          {more}
-        </Link>
-      )}
-    </div>
-  );
 }
 
 function VideoGridSkeleton({ count }: { count: number }) {
@@ -70,65 +56,41 @@ export function Home() {
   const { t } = useTranslation();
   const { isSignedIn, isVip, session } = useAuth();
   const [, setLocation] = useLocation();
-  const [activeTab, setActiveTab] = useState<TabId>("all");
-  const [allVideos, setAllVideos] = useState<Video[]>([]);
-  const [photoCatalogs, setPhotoCatalogs] = useState<PhotoCatalogSummary[]>([]);
-  const [bannerVideoUrl, setBannerVideoUrl] = useState<string>("");
-  const [isLoadingVideos, setIsLoadingVideos] = useState(true);
-  const [isLoadingPhotos, setIsLoadingPhotos] = useState(true);
-  const [sortBy, setSortBy] = useState<"recent" | "views">("recent");
+  const [sortBy, setSortBy] = useState<SortMode>("recent");
+  const [showAllVideos, setShowAllVideos] = useState(false);
 
   const isUserVip = isSignedIn && isVip;
 
-  useEffect(() => {
-    setIsLoadingVideos(true);
-    getBannerVideo()
-      .then((url) => setBannerVideoUrl(url))
-      .catch((err) => console.warn("Erreur bannière:", err));
+  const { data: bannerVideoUrl = "" } = useQuery({
+    queryKey: ["banner-video"],
+    queryFn: () => getBannerVideo().catch(() => ""),
+    staleTime: 10 * 60 * 1000,
+  });
 
-    getVideos()
-      .then((v) => setAllVideos(v))
-      .catch((err) => {
-        console.error("Erreur chargement vidéos:", err);
-        setAllVideos([]);
-      })
-      .finally(() => setIsLoadingVideos(false));
-  }, []);
+  const { data: allVideos = [], isLoading: isLoadingVideos } = useQuery({
+    queryKey: ["videos", "all"],
+    queryFn: () => getVideos(),
+    staleTime: 3 * 60 * 1000,
+  });
 
-  useEffect(() => {
-    let active = true;
-    setIsLoadingPhotos(true);
-    fetchPhotoCatalogs({ token: session?.access_token, isUserVip })
-      .then((list) => {
-        if (active) setPhotoCatalogs(list);
-      })
-      .catch((err) => {
-        console.error("Erreur chargement catalogues photo:", err);
-        if (active) setPhotoCatalogs([]);
-      })
-      .finally(() => {
-        if (active) setIsLoadingPhotos(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.access_token, isUserVip]);
+  const { data: photoCatalogs = [], isLoading: isLoadingPhotos } = useQuery({
+    queryKey: ["photo-catalogs", isUserVip, Boolean(session?.access_token)],
+    queryFn: () => fetchPhotoCatalogs({ token: session?.access_token, isUserVip }),
+    staleTime: 3 * 60 * 1000,
+  });
 
-  const sortItems = <T,>(items: T[]): T[] =>
-    [...items].sort((a, b) =>
+  const sortedVideos = useMemo(() => {
+    return [...allVideos].sort((a, b) =>
       sortBy === "views" ? extractViews(b) - extractViews(a) : timeOf(b) - timeOf(a)
     );
+  }, [allVideos, sortBy]);
 
-  const sortedVideos = useMemo(() => sortItems(allVideos || []), [allVideos, sortBy]);
-  const sortedCatalogs = useMemo(() => sortItems(photoCatalogs), [photoCatalogs, sortBy]);
-  const newestVideos = useMemo(
-    () => [...(allVideos || [])].sort((a, b) => timeOf(b) - timeOf(a)),
-    [allVideos]
-  );
-  const mostViewedVideos = useMemo(
-    () => [...(allVideos || [])].sort((a, b) => extractViews(b) - extractViews(a)),
-    [allVideos]
-  );
+  const visibleVideos = showAllVideos
+    ? sortedVideos
+    : sortedVideos.slice(0, INITIAL_VIDEO_COUNT);
+  const hasMoreVideos = sortedVideos.length > INITIAL_VIDEO_COUNT;
+
+  const featuredCatalogs = useMemo(() => photoCatalogs.slice(0, 5), [photoCatalogs]);
 
   const emptyClass =
     "col-span-full rounded-2xl border border-dashed border-border py-20 text-center text-sm text-muted-foreground";
@@ -146,6 +108,7 @@ export function Home() {
             muted
             loop
             playsInline
+            preload="metadata"
             controls={false}
             className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-75"
           />
@@ -153,7 +116,7 @@ export function Home() {
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#09090b] via-black/45 to-black/15" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-transparent to-transparent" />
 
-        <div className="mx-auto flex min-h-[380px] w-full max-w-[1360px] flex-col justify-end px-4 pb-10 pt-20 sm:px-6 md:min-h-[480px] md:pb-14">
+        <div className="mx-auto flex min-h-[360px] w-full max-w-[1360px] flex-col justify-end px-4 pb-10 pt-20 sm:px-6 md:min-h-[460px] md:pb-14">
           <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-6xl md:text-7xl">
             HAITIAN NUD
           </h1>
@@ -184,141 +147,108 @@ export function Home() {
         </div>
       </section>
 
-      {/* ================= STICKY TABS & SORT ================= */}
-      <div className="sticky top-14 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl md:top-16">
-        <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          <DiscreteTabs
-            items={[
-              { id: "all", label: t("Accueil") },
-              { id: "video", label: t("Vidéo") },
-              { id: "photo", label: t("Photo") },
-            ]}
-            value={activeTab}
-            onChange={setActiveTab}
-            layoutId="home-feed-tabs"
-          />
+      {/* ================= EDITORIAL DISCOVERY FEED ================= */}
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-14 px-4 pb-32 pt-10 sm:px-6 md:pb-20">
+        {/* 1. Videos (Single unified feed with Recent / Most Viewed sort & inline expand) */}
+        <section>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
+              {sortBy === "recent" ? t("Nouvelles vidéos") : t("Plus vues")}
+            </h2>
 
-          {activeTab !== "all" && (
-            <div className="flex items-center gap-4 text-xs sm:text-sm">
-              {(["recent", "views"] as const).map((s) => (
+            <div className="inline-flex items-center rounded-full border border-border bg-surface-1 p-1">
+              {(["recent", "views"] as const).map((mode) => (
                 <button
-                  key={s}
+                  key={mode}
                   type="button"
-                  onClick={() => setSortBy(s)}
-                  aria-pressed={sortBy === s}
+                  onClick={() => setSortBy(mode)}
+                  aria-pressed={sortBy === mode}
                   className={cn(
-                    "font-medium transition-colors focus-visible:outline-none focus-visible:underline",
-                    sortBy === s ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                    "rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm",
+                    sortBy === mode
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  {s === "recent" ? t("Récentes") : t("Plus vues")}
+                  {mode === "recent" ? t("Récentes") : t("Plus vues")}
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* ================= FEED CONTENT ================= */}
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-14 px-4 pb-32 pt-10 sm:px-6 md:pb-20">
-        {activeTab === "all" && (
-          <>
-            {/* 1. Latest Videos */}
-            <section>
-              <SectionHeader title={t("Nouvelles vidéos")} href="/search" more={t("Voir tout")} />
-              <div className={videoGrid}>
-                {isLoadingVideos ? (
-                  <VideoGridSkeleton count={4} />
-                ) : newestVideos.length > 0 ? (
-                  newestVideos.slice(0, 4).map((v) => <VideoCard key={v.id} video={v} />)
-                ) : (
-                  <div className={emptyClass}>{t("Aucune nouvelle vidéo pour le moment.")}</div>
-                )}
-              </div>
-            </section>
-
-            {/* 2. Horizontal Shorts Shelf (replaces former Pass VIP Exclusif banner) */}
-            <ShortsShelf videos={allVideos} />
-
-            {/* 3. Most Viewed Videos */}
-            {(isLoadingVideos || mostViewedVideos.length > 4) && (
-              <section>
-                <SectionHeader title={t("Plus vues")} href="/search" more={t("Voir tout")} />
-                <div className={videoGrid}>
-                  {isLoadingVideos ? (
-                    <VideoGridSkeleton count={4} />
-                  ) : (
-                    mostViewedVideos.slice(0, 8).map((v) => <VideoCard key={v.id} video={v} />)
-                  )}
-                </div>
-              </section>
+          <div className={videoGrid}>
+            {isLoadingVideos ? (
+              <VideoGridSkeleton count={8} />
+            ) : visibleVideos.length > 0 ? (
+              visibleVideos.map((v, idx) => (
+                <VideoCard key={v.id} video={v} priority={idx < 4} />
+              ))
+            ) : (
+              <div className={emptyClass}>{t("Aucune nouvelle vidéo pour le moment.")}</div>
             )}
+          </div>
 
-            {/* 4. Person-Based Photo Catalogs (Stacked 3:4 Portrait Cards) */}
-            <section>
-              <SectionHeader
-                title={t("photos.home_section_title", { defaultValue: "Catalogues Photos" })}
-                href="/photos"
-                more={t("Voir tout")}
-              />
-              <div className={catalogGrid}>
-                {isLoadingPhotos ? (
-                  <PhotoCatalogSkeleton count={5} />
-                ) : photoCatalogs.length > 0 ? (
-                  photoCatalogs.slice(0, 10).map((catalog) => (
-                    <PhotoCatalogCard
-                      key={catalog.id}
-                      catalog={catalog}
-                      isUserVip={isUserVip}
-                    />
-                  ))
+          {!isLoadingVideos && hasMoreVideos && (
+            <div className="mt-8 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowAllVideos((prev) => !prev)}
+                className="h-11 rounded-full border-border px-7 text-sm font-semibold hover:bg-surface-2"
+              >
+                {showAllVideos ? (
+                  <>
+                    <ChevronUp className="mr-1.5 h-4 w-4" />
+                    {t("home.show_less", { defaultValue: "Afficher moins" })}
+                  </>
                 ) : (
-                  <div className={emptyClass}>{t("Aucune photo disponible pour l'instant.")}</div>
+                  <>
+                    <ChevronDown className="mr-1.5 h-4 w-4" />
+                    {t("home.show_all_videos", {
+                      count: sortedVideos.length,
+                      defaultValue: `Voir toutes les vidéos (${sortedVideos.length})`,
+                    })}
+                  </>
                 )}
-              </div>
-            </section>
-          </>
-        )}
-
-        {activeTab === "video" && (
-          <section>
-            <SectionHeader title={t("Galerie vidéo")} />
-            <div className={videoGrid}>
-              {isLoadingVideos ? (
-                <VideoGridSkeleton count={8} />
-              ) : sortedVideos.length > 0 ? (
-                sortedVideos.map((v) => <VideoCard key={v.id} video={v} />)
-              ) : (
-                <div className={emptyClass}>{t("Aucune vidéo disponible.")}</div>
-              )}
+              </Button>
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
-        {activeTab === "photo" && (
-          <section>
-            <SectionHeader
-              title={t("photos.home_section_title", { defaultValue: "Catalogues Photos" })}
+        {/* 2. Horizontal Shorts Shelf */}
+        <div className="[content-visibility:auto] [contain-intrinsic-size:0_380px]">
+          <ShortsShelf videos={allVideos} />
+        </div>
+
+        {/* 3. Curated Photo Catalogs Preview (Full catalog browsing lives on /photos) */}
+        <section className="[content-visibility:auto] [contain-intrinsic-size:0_420px]">
+          <div className="mb-5 flex items-baseline justify-between gap-4">
+            <h2 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
+              {t("photos.home_section_title", { defaultValue: "Catalogues Photos" })}
+            </h2>
+            <Link
               href="/photos"
-              more={t("Voir tout")}
-            />
-            <div className={catalogGrid}>
-              {isLoadingPhotos ? (
-                <PhotoCatalogSkeleton count={8} />
-              ) : sortedCatalogs.length > 0 ? (
-                sortedCatalogs.map((catalog) => (
-                  <PhotoCatalogCard
-                    key={catalog.id}
-                    catalog={catalog}
-                    isUserVip={isUserVip}
-                  />
-                ))
-              ) : (
-                <div className={emptyClass}>{t("Aucune photo disponible pour l'instant.")}</div>
-              )}
-            </div>
-          </section>
-        )}
+              className="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            >
+              {t("Voir tout")}
+            </Link>
+          </div>
+          <div className={catalogGrid}>
+            {isLoadingPhotos ? (
+              <PhotoCatalogSkeleton count={5} />
+            ) : featuredCatalogs.length > 0 ? (
+              featuredCatalogs.map((catalog) => (
+                <PhotoCatalogCard
+                  key={catalog.id}
+                  catalog={catalog}
+                  isUserVip={isUserVip}
+                />
+              ))
+            ) : (
+              <div className={emptyClass}>{t("Aucune photo disponible pour l'instant.")}</div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -22,8 +22,8 @@ export function Legal() {
       </p>
 
       <div className="space-y-12 leading-relaxed text-muted-foreground">
-        <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+        <section id="terms" className="scroll-mt-24 space-y-4">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.warning_title")}
           </h2>
           <p>
@@ -38,7 +38,7 @@ export function Legal() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.age_confirmation")}
           </h2>
           <p>
@@ -48,8 +48,8 @@ export function Legal() {
           </p>
         </section>
 
-        <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+        <section id="notice" className="scroll-mt-24 space-y-4">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.content_property")}
           </h2>
           <p>
@@ -65,7 +65,7 @@ export function Legal() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.vip_payments")}
           </h2>
           <p>
@@ -75,8 +75,8 @@ export function Legal() {
           </p>
         </section>
 
-        <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+        <section id="privacy" className="scroll-mt-24 space-y-4">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.privacy_cookies")}
           </h2>
           <p>
@@ -87,7 +87,7 @@ export function Legal() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             {t("legal.comments_behavior")}
           </h2>
           <p>
