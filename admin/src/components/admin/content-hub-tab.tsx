@@ -50,7 +50,7 @@ export function ContentHubTab({
       />
 
       {view === "videos" && <VideosTab token={token} />}
-      {view === "photos" && <PhotosTab />}
+      {view === "photos" && <PhotosTab token={token} />}
       {view === "ads" && <AdsTab token={token} />}
       {view === "banner" && <BannerTab />}
     </div>
