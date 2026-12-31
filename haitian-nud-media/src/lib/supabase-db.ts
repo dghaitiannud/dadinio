@@ -404,8 +404,10 @@ export async function adminListPhotos(page: number = 1): Promise<Photo[]> {
   return (data || []).map(toPublicPhoto);
 }
 
-export async function adminCreatePhoto(photo: Omit<Photo, 'id' | 'createdAt' | 'views'>) {
-  const { error } = await supabase.from('photos').insert({
+export async function adminCreatePhoto(
+  photo: Omit<Photo, 'id' | 'createdAt' | 'views'> & { catalogId?: string }
+) {
+  const payload: Record<string, unknown> = {
     title: photo.title.substring(0, 255),
     description: photo.description,
     image_url: photo.imageUrl,
@@ -413,8 +415,20 @@ export async function adminCreatePhoto(photo: Omit<Photo, 'id' | 'createdAt' | '
     is_vip: photo.isVip,
     published: photo.published,
     views: 0,
-  });
-  if (error) throw error;
+  };
+  if (photo.catalogId) {
+    payload.catalog_id = photo.catalogId;
+  }
+  const { error } = await supabase.from('photos').insert(payload);
+  if (error) {
+    if (photo.catalogId && String(error.message || '').includes('catalog_id')) {
+      delete payload.catalog_id;
+      const retry = await supabase.from('photos').insert(payload);
+      if (retry.error) throw retry.error;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function adminDeletePhoto(id: string) {

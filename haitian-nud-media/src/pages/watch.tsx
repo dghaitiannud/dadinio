@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { AlertCircle, Lock, Star, Download, Heart, Share2, Copy, Loader2, WifiOff, Bookmark } from "lucide-react";
+import { AlertCircle, Lock, Star, Copy, Loader2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { HybridVideoPlayer } from "@/components/player/hybrid-video-player";
@@ -19,9 +19,17 @@ import { RelatedVideos } from "@/components/watch/related-videos";
 import { downloadAndSaveVideo, listOfflineVideos } from "@/lib/offline-store";
 import {
   fetchSyncedFavorites,
+  fetchVideoLikeStatus,
   recordSyncedWatchHistory,
   toggleSyncedFavorite,
+  toggleVideoLike,
 } from "@/lib/cloud-library";
+import {
+  AnimatedBookmarkIcon,
+  AnimatedDownloadIcon,
+  AnimatedHeartIcon,
+  AnimatedShareIcon,
+} from "@/components/motion/animated-icons";
 
 const API_BASE_URL = "https://api.haitiannud.com";
 
@@ -74,7 +82,7 @@ export function Watch() {
 
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [likePending, setLikePending] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
   const [favoritePending, setFavoritePending] = useState(false);
   const [resolvingVipMedia, setResolvingVipMedia] = useState(false);
@@ -83,6 +91,10 @@ export function Watch() {
     if (!id) return;
     void fetchSyncedFavorites(session?.access_token).then((list) => {
       setIsFavorited(list.some((item) => item.id === id));
+    });
+    void fetchVideoLikeStatus(id, session?.access_token).then((state) => {
+      setIsLiked(state.liked);
+      setLikesCount(state.likesCount);
     });
   }, [id, session?.access_token]);
 
@@ -156,7 +168,9 @@ export function Watch() {
         setVideo(v);
 
         if (v) {
-          setLikesCount((v as any).likes_count || Math.floor(v.views * 0.12) || 0);
+          if (typeof (v as any).likes_count === "number" && (v as any).likes_count > 0) {
+            setLikesCount((prev) => Math.max(prev, (v as any).likes_count));
+          }
           registerView(id);
           if (user?.id) {
             void recordSyncedWatchHistory(
@@ -215,21 +229,25 @@ export function Watch() {
     }
   };
 
-  const handleLike = () => {
+  const handleLike = async () => {
+    if (!id) return;
     if (!isSignedIn) {
       toast.error(t("Vous devez être connecté pour aimer cette vidéo"));
       return;
     }
-    setIsAnimating(true);
-    setTimeout(() => setIsAnimating(false), 300);
+    if (likePending) return;
+    setLikePending(true);
+    const optimisticLiked = !isLiked;
+    setIsLiked(optimisticLiked);
+    setLikesCount((prev) => Math.max(0, prev + (optimisticLiked ? 1 : -1)));
 
-    if (isLiked) {
-      setIsLiked(false);
-      setLikesCount((prev) => Math.max(0, prev - 1));
-    } else {
-      setIsLiked(true);
-      setLikesCount((prev) => prev + 1);
-      toast.success(t("Merci pour votre soutien !"));
+    try {
+      const result = await toggleVideoLike(id, session?.access_token);
+      setIsLiked(result.liked);
+      if (result.likesCount !== null) setLikesCount(result.likesCount);
+      if (result.liked) toast.success(t("Merci pour votre soutien !"));
+    } finally {
+      setLikePending(false);
     }
   };
 
@@ -458,20 +476,20 @@ export function Watch() {
 
   const hasDescription = Boolean(video.description?.trim());
   const canDownload = isSignedIn && isUserVip;
-  const pill = "h-10 rounded-full bg-muted px-4 text-sm font-medium text-foreground hover:bg-muted/70";
+  const pill = "h-10 rounded-full border border-border bg-surface-1 px-4 text-sm font-medium text-foreground hover:border-border-strong hover:bg-surface-2";
   const lockedPill =
-    "h-10 rounded-full border border-border bg-muted/40 px-4 text-sm font-medium text-muted-foreground hover:border-amber-400/60 hover:text-foreground";
+    "h-10 rounded-full border border-border bg-surface-1/60 px-4 text-sm font-medium text-muted-foreground hover:border-vip-border hover:text-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-5 pb-28 pt-6 md:pt-8">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="mx-auto w-full max-w-[1360px] px-4 pb-28 pt-0 sm:px-6 sm:pt-6 md:pt-8">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
         <div className="min-w-0">
-          {/* LECTEUR */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          {/* LECTEUR (edge-to-edge sur mobile, coins arrondis sur tablette/desktop) */}
+          <div className="relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-black sm:mx-0 sm:w-full sm:rounded-2xl">
             {!isSignedIn ? (
               <PlayerGate
                 title={t("watch.restricted_content")}
-                text={t("Konekte oswa kreye yon kont pou w ka gade videyo sa a.")}
+                text={t("watch.login_required_desc", { defaultValue: "Connectez-vous ou créez un compte pour regarder cette vidéo." })}
                 href={buildLoginUrl(getCurrentRelativeUrl())}
                 cta={t("Se connecter")}
               />
@@ -484,7 +502,7 @@ export function Watch() {
               />
             ) : resolvingVipMedia ? (
               <div className="absolute inset-0 flex items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-amber-400" />
+                <Loader2 className="h-8 w-8 animate-spin text-vip" />
               </div>
             ) : video.videoUrl ? (
               <HybridVideoPlayer src={video.videoUrl} poster={video.thumbnailUrl || "/logo.jpg"} videoId={video.id} />
@@ -501,13 +519,13 @@ export function Watch() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium text-muted-foreground">{video.category}</span>
               {video.isVip && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">
+                <span className="inline-flex items-center gap-1 rounded-full bg-vip px-2 py-0.5 text-[11px] font-semibold text-vip-foreground">
                   <Star className="h-3 w-3 fill-current" /> {t("common.vip")}
                 </span>
               )}
             </div>
-            <h1 className="mt-1.5 font-serif text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{video.title}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="mt-1.5 font-display text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{video.title}</h1>
+            <p className="mt-2 text-sm tabular-nums text-muted-foreground">
               {t("{{views}} vues", { count: video.views, views: video.views.toLocaleString(i18n.language) })}
               {" · "}
               {formatDistanceToNow(new Date(video.createdAt), { addSuffix: true, locale: dateLocale })}
@@ -520,10 +538,14 @@ export function Watch() {
               <Button
                 onClick={handleDownload}
                 disabled={downloadPending}
-                className="h-10 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/90"
+                className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
-                {downloadPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                {downloadPending ? t("Téléchargement...") : t("Télécharger")}
+                {downloadPending ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <AnimatedDownloadIcon size={18} strokeColor="currentColor" interaction="hover" />
+                )}
+                <span>{downloadPending ? t("Téléchargement...") : t("Télécharger")}</span>
               </Button>
             ) : (
               <Button
@@ -531,23 +553,25 @@ export function Watch() {
                 onClick={() => promptVipUpgrade("watch.vip_download_only")}
                 className={lockedPill}
               >
-                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" />
+                <Lock className="mr-1.5 h-3.5 w-3.5 text-vip" />
                 {t("Télécharger")}
-                <span className="ml-2 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                <span className="ml-1.5 rounded-full bg-vip-subtle px-1.5 py-0.5 text-[10px] font-semibold text-vip">
                   VIP
                 </span>
               </Button>
             )}
 
-            <Button variant="ghost" onClick={handleLike} aria-pressed={isLiked} className={cn(pill, isLiked && "text-red-500")}>
-              <Heart
-                className={cn(
-                  "mr-2 h-4 w-4 transition-transform duration-200",
-                  isAnimating && "scale-125",
-                  isLiked && "fill-red-500 text-red-500",
-                )}
-              />
-              {likesCount > 0 ? likesCount.toLocaleString(i18n.language) : t("J'aime")}
+            <Button
+              variant="ghost"
+              onClick={handleLike}
+              disabled={likePending}
+              aria-pressed={isLiked}
+              className={cn(pill, isLiked && "border-like/40 bg-like/10 text-like")}
+            >
+              <AnimatedHeartIcon active={isLiked} size={18} />
+              <span className="tabular-nums">
+                {likesCount > 0 ? likesCount.toLocaleString(i18n.language) : t("J'aime")}
+              </span>
             </Button>
 
             <Button
@@ -572,23 +596,24 @@ export function Watch() {
                   setFavoritePending(false);
                 }
               }}
-              className={cn(pill, isFavorited && "text-amber-500")}
+              className={cn(pill, isFavorited && "border-vip-border bg-vip-subtle text-vip")}
             >
-              <Bookmark className={cn("mr-2 h-4 w-4", isFavorited && "fill-amber-500 text-amber-500")} />
-              {isFavorited ? t("watch.favorited") : t("watch.favorite")}
+              <AnimatedBookmarkIcon active={isFavorited} size={18} />
+              <span>{isFavorited ? t("watch.favorited") : t("watch.favorite")}</span>
             </Button>
 
             <Button variant="ghost" onClick={handleShare} className={pill}>
-              <Share2 className="mr-2 h-4 w-4" /> {t("Partager")}
+              <AnimatedShareIcon size={18} interaction="hover" />
+              <span>{t("Partager")}</span>
             </Button>
 
-            <Button variant="ghost" onClick={copyLink} aria-label={t("Copier le lien")} title={t("Copier le lien")} className="h-10 w-10 rounded-full bg-muted p-0 hover:bg-muted/70">
+            <Button variant="ghost" onClick={copyLink} aria-label={t("Copier le lien")} title={t("Copier le lien")} className="h-10 w-10 rounded-full border border-border bg-surface-1 p-0 hover:bg-surface-2">
               <Copy className="h-4 w-4" />
             </Button>
 
             {canDownload ? (
               isOfflineAvailable ? (
-                <span className="inline-flex h-10 items-center rounded-full bg-emerald-500/10 px-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex h-10 items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 text-sm font-medium text-emerald-500">
                   <WifiOff className="mr-2 h-4 w-4" /> {t("Disponible offline")}
                 </span>
               ) : (
@@ -606,9 +631,9 @@ export function Watch() {
                 onClick={() => promptVipUpgrade("watch.vip_offline_only")}
                 className={lockedPill}
               >
-                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" />
+                <Lock className="mr-1.5 h-3.5 w-3.5 text-vip" />
                 {t("watch.watch_offline")}
-                <span className="ml-2 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                <span className="ml-1.5 rounded-full bg-vip-subtle px-1.5 py-0.5 text-[10px] font-semibold text-vip">
                   VIP
                 </span>
               </Button>
@@ -616,7 +641,7 @@ export function Watch() {
           </div>
 
           {hasDescription && (
-            <div className="mt-6 rounded-2xl bg-muted/50 p-5">
+            <div className="mt-6 rounded-2xl border border-border bg-surface-1 p-5">
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{video.description}</p>
             </div>
           )}

@@ -2,19 +2,19 @@
 <html lang="fr" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HAITIAN NUD MEDIA</title>
 
-    <meta name="description" content="Haitian Nud, la plateforme numéro 1 pour découvrir les meilleures vidéos porno haïtiennes et internationales Rejoignez des milliers d'utilisateurs et vivez une expérience unique." />
+    <meta name="description" content="Haitian Nud, la plateforme premium pour découvrir les vidéos et photographies exclusives des créateurs haïtiens en haute définition." />
     <meta name="keywords" content="Haïtien, Haitien, la plateforme vidéo nude Haitien,xnxx Haïti, porno, bouzen, haitianpie, Haïti bouzen, Delmas bouzen, bendo." />
     <meta name="author" content="Haitian Nud Media" />
-    <meta name="theme-color" content="#0A0B12" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090B" />
+    <meta name="color-scheme" content="dark light" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Haitian Nud Media" />
     <meta property="og:title" content="Haitian Nud Media" />
-    <meta property="og:description" content="Haitian Nud, la plateforme numéro 1 pour découvrir les meilleures vidéos porno haïtiennes et internationales Rejoignez des milliers d'utilisateurs et vivez une expérience unique" />
+    <meta property="og:description" content="Haitian Nud, la plateforme premium pour découvrir les vidéos et photographies exclusives en haute définition." />
     <meta property="og:image" content="https://www.haitiannud.com/logo.jpg" />
     <meta property="og:image:alt" content="Logo Haïtien Nud Média" />
     <meta property="og:url" content="https://www.haitiannud.com" />
@@ -22,7 +22,7 @@
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Haïtien Nud Média" />
-    <meta name="twitter:description" content=" Haitian NUD la plateforme vidéo nude Haitien,xnxx Haïti, porno, bouzen, haitianpie, Haïti bouzen, Delmas bouzen, bendo." />
+    <meta name="twitter:description" content="Haitian Nud, la plateforme premium pour découvrir les vidéos et photographies exclusives en haute définition." />
     <meta name="twitter:image" content="https://www.haitiannud.com/logo.jpg" />
 
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -35,6 +35,20 @@
     <link rel="icon" type="image/jpeg" href="/logo.jpg" />
     <link rel="canonical" href="https://www.haitiannud.com" />
 
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hnm-theme');
+          var isLight = saved === 'light';
+          var root = document.documentElement;
+          root.classList.toggle('dark', !isLight);
+          root.style.colorScheme = isLight ? 'light' : 'dark';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isLight ? '#FAFAFA' : '#09090B');
+        } catch (e) {}
+      })();
+    </script>
+
     <style>
       #app-preloader {
         position: fixed;
@@ -44,8 +58,12 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at center, #171822 0%, #0a0b12 70%);
-        transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
+        background: #09090b;
+        transition: opacity 0.3s ease-out, visibility 0.3s ease-out;
+      }
+
+      html:not(.dark) #app-preloader {
+        background: #fafafa;
       }
 
       #app-preloader.fade-out {
@@ -54,152 +72,93 @@
         pointer-events: none;
       }
 
-      .preloader-glow-wrap {
+      .preloader-wrap {
         position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
-      .preloader-glow {
+      .preloader-ring {
         position: absolute;
-        width: 140px;
-        height: 140px;
+        width: 96px;
+        height: 96px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(220, 38, 38, 0.45) 0%, rgba(220, 38, 38, 0) 70%);
-        animation: preloader-pulse 2s ease-in-out infinite;
+        border: 2px solid rgba(255, 255, 255, 0.08);
+        border-top-color: #f5c451;
+        animation: preloader-spin 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+
+      html:not(.dark) .preloader-ring {
+        border-color: rgba(9, 9, 11, 0.08);
+        border-top-color: #09090b;
       }
 
       .preloader-logo {
         position: relative;
-        width: 86px;
-        height: 86px;
-        border-radius: 20px;
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
         object-fit: cover;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 25px rgba(220, 38, 38, 0.35);
-        border: 2px solid rgba(255, 255, 255, 0.1);
-        animation: preloader-zoom 2s ease-in-out infinite alternate;
-      }
-
-      .preloader-spinner-ring {
-        position: absolute;
-        width: 104px;
-        height: 104px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #ef4444;
-        border-right-color: rgba(239, 68, 68, 0.3);
-        animation: preloader-spin 1.1s linear infinite;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
       }
 
       .preloader-text {
-        margin-top: 24px;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: 0.22em;
+        margin-top: 22px;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.24em;
         text-transform: uppercase;
-        color: #f3f4f6;
+        color: #fafafa;
       }
 
-      .preloader-bar-bg {
-        margin-top: 14px;
-        width: 130px;
-        height: 3px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 9999px;
-        overflow: hidden;
-        position: relative;
-      }
-
-      .preloader-bar-inner {
-        position: absolute;
-        height: 100%;
-        width: 45%;
-        background: linear-gradient(90deg, #dc2626, #f87171, #dc2626);
-        border-radius: 9999px;
-        animation: preloader-bar 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      html:not(.dark) .preloader-text {
+        color: #09090b;
       }
 
       @keyframes preloader-spin {
         0% { transform: rotate(0deg); }
         100% { transform: rotate(360deg); }
       }
-
-      @keyframes preloader-pulse {
-        0%, 100% { transform: scale(0.9); opacity: 0.5; }
-        50% { transform: scale(1.25); opacity: 0.9; }
-      }
-
-      @keyframes preloader-zoom {
-        0% { transform: scale(0.97); }
-        100% { transform: scale(1.03); }
-      }
-
-      @keyframes preloader-bar {
-        0% { left: -45%; }
-        100% { left: 105%; }
-      }
     </style>
   </head>
-  
+
   <body>
-    <!-- 🎬 Animation de chargement initial du site -->
     <div id="app-preloader" aria-hidden="true">
-      <div class="preloader-glow-wrap">
-        <div class="preloader-glow"></div>
-        <div class="preloader-spinner-ring"></div>
-        <img src="/logo.jpg" alt="Logo" class="preloader-logo" onerror="this.style.display='none'" />
+      <div class="preloader-wrap">
+        <div class="preloader-ring"></div>
+        <img src="/logo.jpg" alt="" class="preloader-logo" onerror="this.style.display='none'" />
       </div>
       <div class="preloader-text">HAITIAN NUD</div>
-      <div class="preloader-bar-bg">
-        <div class="preloader-bar-inner"></div>
-      </div>
     </div>
 
     <div id="root"></div>
-    <!-- Temporary browser error diagnostics -->
+
     <script>
       function showStartupError(title, details) {
-        const preloader = document.getElementById('app-preloader');
+        var preloader = document.getElementById('app-preloader');
         if (preloader) preloader.remove();
-        const root = document.getElementById('root');
+        var root = document.getElementById('root');
         if (!root) return;
-        const box = document.createElement('div');
-        box.style.cssText = 'background:#180b0b;color:#ff6b6b;padding:20px;font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere;min-height:100vh;';
-        const heading = document.createElement('strong');
+        var box = document.createElement('div');
+        box.style.cssText = 'background:#09090b;color:#f87171;padding:24px;font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere;min-height:100vh;';
+        var heading = document.createElement('strong');
         heading.textContent = title;
-        const message = document.createElement('pre');
-        message.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;';
+        var message = document.createElement('pre');
+        message.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px;';
         message.textContent = details || 'No details provided';
         box.append(heading, message);
         root.replaceChildren(box);
       }
-      window.addEventListener('error', (event) => {
-        showStartupError('JAVASCRIPT ERROR', [event.message, event.filename, 'Line: ' + event.lineno].join('\\n'));
+      window.addEventListener('error', function (event) {
+        showStartupError('JAVASCRIPT ERROR', [event.message, event.filename, 'Line: ' + event.lineno].join('\n'));
       });
-      window.addEventListener('unhandledrejection', (event) => {
-        const reason = event.reason;
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason;
         showStartupError('PROMISE ERROR', reason && reason.stack ? reason.stack : String(reason));
       });
     </script>
     <script type="module" src="/src/main.tsx"></script>
-
-    <!-- 🛡️ SCRIPT ANTI-BARRE FLUIDE (Ne bloque pas la traduction) -->
-    <script>
-      const observer = new MutationObserver(() => {
-        // Force le body à ne jamais descendre à cause de la barre Google
-        if (document.body.style.top !== '0px' && document.body.style.top !== '') {
-          document.body.style.top = '0px';
-        }
-        // Masque à la volée la structure de la bannière si elle s'injecte
-        const frame = document.querySelector('.goog-te-banner-frame');
-        if (frame) {
-          frame.style.display = 'none';
-          frame.style.visibility = 'hidden';
-        }
-      });
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
-    </script>
   </body>
 </html>
