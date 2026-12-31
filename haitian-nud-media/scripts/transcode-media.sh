@@ -28,7 +28,7 @@ for q in 144p 240p 360p 480p 720p; do
 done
 
 echo "=========================================================="
-echo "🎬 Lancement du transcodage multi-débit : $INPUT_FILE"
+echo "Lancement du transcodage multi-débit : $INPUT_FILE"
 echo "=========================================================="
 
 # -------------------------------------------------------------------
@@ -131,4 +131,4 @@ EOF
 # -------------------------------------------------------------------
 ffmpeg -y -ss 00:00:02 -i "$INPUT_FILE" -vframes 1 -q:v 3 "$OUTPUT_DIR/thumbnail.jpg"
 
-echo "✅ Transcodage terminé avec succès dans : $OUTPUT_DIR"
+echo "[OK] Transcodage terminé avec succès dans : $OUTPUT_DIR"

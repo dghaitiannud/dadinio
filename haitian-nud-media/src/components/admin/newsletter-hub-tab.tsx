@@ -200,7 +200,7 @@ export function NewsletterHubTab({
       </div>
 
       {view === "tickets" && <TicketsTab token={token} />}
-      {view === "push" && <AlertsTab />}
+      {view === "push" && <AlertsTab token={token} />}
 
       {view === "newsletter" && (
         <div className="space-y-6">

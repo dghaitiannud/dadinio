@@ -24,7 +24,7 @@ const __dirname = path.dirname(__filename);
 try {
   execSync("ffmpeg -version", { stdio: "ignore" });
 } catch {
-  console.error("❌ Erreur : ffmpeg n'est pas détecté dans votre environnement système (PATH).");
+  console.error("[ERROR] ffmpeg n'est pas détecté dans votre environnement système (PATH).");
   console.error("Veuillez installer ffmpeg : https://ffmpeg.org/download.html");
   process.exit(1);
 }
@@ -38,7 +38,7 @@ if (!inputArg) {
 
 const inputFile = path.resolve(process.cwd(), inputArg);
 if (!fs.existsSync(inputFile)) {
-  console.error(`❌ Fichier introuvable : ${inputFile}`);
+  console.error(`[ERROR] Fichier introuvable : ${inputFile}`);
   process.exit(1);
 }
 
@@ -48,9 +48,9 @@ const outputDir = process.argv[3]
   : path.resolve(process.cwd(), "transcoded_output", baseName);
 
 console.log("==================================================");
-console.log("🚀 Lancement du pipeline d'encodage hybride HLS/MP4");
-console.log(`📹 Source : ${inputFile}`);
-console.log(`📁 Sortie : ${outputDir}`);
+console.log("Lancement du pipeline d'encodage hybride HLS/MP4");
+console.log(`Source : ${inputFile}`);
+console.log(`Sortie : ${outputDir}`);
 console.log("==================================================");
 
 fs.mkdirSync(outputDir, { recursive: true });
@@ -67,14 +67,14 @@ if (process.platform !== "win32" && fs.existsSync(scriptBash)) {
   }
 } else {
   // Exécution multi-plateformes Node/FFmpeg pour Windows et environnements sans bash
-  console.log("▶ [1/3] Compression MP4 Web FastStart (144p)...");
+  console.log("[1/3] Compression MP4 Web FastStart (144p)...");
   const mp4Out = path.join(outputDir, "video_optimized_144p.mp4");
   execSync(
     `ffmpeg -y -i "${inputFile}" -c:v libx264 -preset veryfast -profile:v baseline -level 3.0 -b:v 100k -maxrate 150k -bufsize 250k -crf 30 -g 48 -keyint_min 48 -sc_threshold 0 -vf "scale=-2:144" -pix_fmt yuv420p -c:a aac -b:a 48k -ac 1 -ar 22050 -movflags +faststart "${mp4Out}"`,
     { stdio: "inherit" }
   );
 
-  console.log("▶ [2/3] Génération HLS Master Playlist & Variantes (144p, 240p, 360p, 480p, 720p)...");
+  console.log("[2/3] Génération HLS Master Playlist & Variantes (144p, 240p, 360p, 480p, 720p)...");
   const hlsDir = path.join(outputDir, "hls");
 
   const renditions = [
@@ -104,12 +104,12 @@ if (process.platform !== "win32" && fs.existsSync(scriptBash)) {
   }
   fs.writeFileSync(path.join(hlsDir, "master.m3u8"), masterLines.join("\n") + "\n");
 
-  console.log("▶ [3/3] Création de la miniature poster...");
+  console.log("[3/3] Création de la miniature poster...");
   const thumbOut = path.join(outputDir, "thumbnail.jpg");
   execSync(`ffmpeg -y -ss 00:00:02 -i "${inputFile}" -vframes 1 -q:v 3 "${thumbOut}"`, {
     stdio: "inherit",
   });
 }
 
-console.log("\n✨ Conversion terminée avec succès !");
+console.log("\n[OK] Conversion terminée avec succès.");
 console.log(`Dossier prêt pour diffusion ou téléversement vers Supabase / S3 : ${outputDir}`);
