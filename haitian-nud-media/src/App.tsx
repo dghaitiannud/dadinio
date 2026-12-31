@@ -32,13 +32,10 @@ import { AnniversaryOverlay } from "@/components/anniversary-overlay";
 import { MaintenanceWindow } from "@/components/maintenance-window";
 
 const Watch = lazy(() => import("@/pages/watch").then((m) => ({ default: m.Watch })));
-const Admin = lazy(() => import("@/pages/admin").then((m) => ({ default: m.Admin })));
 const Live = lazy(() => import("@/pages/live").then((m) => ({ default: m.Live })));
-const AdminLive = lazy(() => import("@/pages/admin-live").then((m) => ({ default: m.AdminLive })));
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === "true";
-const LIVE_ADMIN_ALLOWED_EMAILS = ["liveadmin@gmail.com", "dghaitiannud@gmail.com"];
 const STANDALONE_AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password"];
 
 function ScrollToTop() {
@@ -138,19 +135,9 @@ function AppRoutes() {
                 <Account />
               </RequireAuth>
             </Route>
-            <Route path="/admin">
-              <RequireAuth requireAdmin>
-                <Admin />
-              </RequireAuth>
-            </Route>
             <Route path="/live">
               <RequireAuth>
                 <Live />
-              </RequireAuth>
-            </Route>
-            <Route path="/admin-live">
-              <RequireAuth requireAdmin allowedEmails={LIVE_ADMIN_ALLOWED_EMAILS}>
-                <AdminLive />
               </RequireAuth>
             </Route>
             <Route path="/legal" component={Legal} />

@@ -276,25 +276,29 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
                   )}
 
                   {isAdmin && (
-                    <Link
-                      href="/admin"
+                    <a
+                      href="https://admin.haitiannud.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={() => setPopoverOpen(false)}
                       className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
                     >
                       <Shield className="h-4 w-4 text-muted-foreground" />
                       <span>Admin</span>
-                    </Link>
+                    </a>
                   )}
 
                   {canAccessLiveStudio && (
-                    <Link
-                      href="/admin-live"
+                    <a
+                      href="https://admin.haitiannud.com/live"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={() => setPopoverOpen(false)}
                       className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
                     >
                       <Radio className="h-4 w-4 text-live" />
                       <span>{t("Studio Live")}</span>
-                    </Link>
+                    </a>
                   )}
                 </div>
 
