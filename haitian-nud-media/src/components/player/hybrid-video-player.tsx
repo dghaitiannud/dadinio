@@ -1,26 +1,37 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import Hls from "hls.js";
+import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
-import { WifiOff, RotateCcw, AlertTriangle, Loader2 } from "lucide-react"; // Settings et Check retirés
+import { WifiOff, RotateCcw, AlertTriangle, Loader2 } from "lucide-react";
 import { getVideoAds, type VideoAd } from "@/lib/supabase-db";
 import { AdOverlay } from "@/components/ad-overlay";
 import { PlayerSettings } from "./player-settings";
 import { QualityLevel } from "./types";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+
+const FREE_MAX_HEIGHT = 480;
 
 const QUALITY_THRESHOLDS = [
-{ height: 144, maxMbps: 5 }, { height: 240, maxMbps: 10 },
-{ height: 360, maxMbps: 20 }, { height: 480, maxMbps: 30 },
-{ height: 720, maxMbps: Infinity }] as
-const;
+  { height: 144, maxMbps: 3 },
+  { height: 240, maxMbps: 6 },
+  { height: 360, maxMbps: 12 },
+  { height: 480, maxMbps: 20 },
+  { height: 720, maxMbps: 35 },
+  { height: 1080, maxMbps: Infinity },
+] as const;
 
 const QUALITY_OVERRIDE_KEY = "hls-quality-override";
 
-function getTargetHeightForBandwidth(mbps: number): number {
+function getTargetHeightForBandwidth(mbps: number, isVip: boolean): number {
+  let height: number = QUALITY_THRESHOLDS[QUALITY_THRESHOLDS.length - 1].height;
   for (const threshold of QUALITY_THRESHOLDS) {
-    if (mbps <= threshold.maxMbps) return threshold.height;
+    if (mbps <= threshold.maxMbps) {
+      height = threshold.height;
+      break;
+    }
   }
-  return QUALITY_THRESHOLDS[QUALITY_THRESHOLDS.length - 1].height;
+  return isVip ? height : Math.min(height, FREE_MAX_HEIGHT);
 }
 
 function readBandwidthMbps(): number | null {
@@ -92,11 +103,9 @@ function BufferingLoader({ progressPct }: {progressPct: number | null;}) {const 
 }
 
 export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: string;poster?: string;videoId: string;fallbackSrc?: string;}) {
-  const { t } = useTranslation();
-  // 🛠️ CORRECTION 1 : On récupère i18n
-  const { i18n } = useTranslation();
-  const { appUser } = useAuth();
-  const isVip = appUser?.plan === "vip";
+  const { t, i18n } = useTranslation();
+  const { isVip } = useAuth();
+  const [, setLocation] = useLocation();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -115,6 +124,7 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
   const [levels, setLevels] = useState<QualityLevel[]>([]);
   const [currentQualityIndex, setCurrentQualityIndex] = useState<number>(-1);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [isLooping, setIsLooping] = useState<boolean>(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [autoTargetHeight, setAutoTargetHeight] = useState<number | null>(null);
 
@@ -132,11 +142,14 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
     setLevels([]);
   }, [src]);
 
-  // Chargement des pubs (sauf si VIP)
+  // Chargement des pubs (uniquement pour comptes non-VIP)
   useEffect(() => {
-    if (!videoId || isVip) return;
+    if (!videoId || isVip) {
+      setAds([]);
+      setCurrentAd(null);
+      return;
+    }
 
-    // 🛠️ CORRECTION 1 (suite) : Utilisation de i18n.language au lieu de t('common.lang_code')
     const langCode = i18n.language.split('-')[0] || "fr";
 
     getVideoAds(videoId, langCode).then((list) => {
@@ -210,8 +223,12 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         const hls = new Hls({
           enableWorker: true,
           lowLatencyMode: true,
-          backBufferLength: 60,
-          maxBufferLength: 30
+          backBufferLength: isVip ? 90 : 30,
+          maxBufferLength: isVip ? 90 : 20,
+          maxMaxBufferLength: isVip ? 180 : 40,
+          abrEwmaDefaultEstimate: isVip ? 5_000_000 : 800_000,
+          fragLoadingMaxRetry: isVip ? 6 : 3,
+          startLevel: isVip ? -1 : 0,
         });
         hlsRef.current = hls;
 
@@ -229,16 +246,38 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
             }));
             setLevels(parsedLevels);
 
-            const mbps = readBandwidthMbps();
-            if (mbps !== null) {
-              const targetHeight = getTargetHeightForBandwidth(mbps);
+            const maxAllowedLevelIdx = isVip
+              ? -1
+              : findBestLevelIndex(parsedLevels, FREE_MAX_HEIGHT);
+            hls.autoLevelCapping = maxAllowedLevelIdx;
+
+            const savedHeightRaw = localStorage.getItem(QUALITY_OVERRIDE_KEY);
+            const savedHeight = savedHeightRaw ? Number(savedHeightRaw) : NaN;
+            if (Number.isFinite(savedHeight) && savedHeight > 0 && (isVip || savedHeight <= FREE_MAX_HEIGHT)) {
+              const overrideIdx = findBestLevelIndex(parsedLevels, savedHeight);
+              hls.currentLevel = overrideIdx;
+              setCurrentQualityIndex(overrideIdx);
+              setAutoTargetHeight(savedHeight);
+            } else {
+              if (!isVip && Number.isFinite(savedHeight) && savedHeight > FREE_MAX_HEIGHT) {
+                localStorage.removeItem(QUALITY_OVERRIDE_KEY);
+              }
+              const mbps = readBandwidthMbps();
+              const targetHeight = mbps !== null
+                ? getTargetHeightForBandwidth(mbps, isVip)
+                : isVip
+                  ? 1080
+                  : FREE_MAX_HEIGHT;
               const idx = findBestLevelIndex(parsedLevels, targetHeight);
-              hls.currentLevel = idx;
+              hls.currentLevel = isVip ? -1 : idx;
               setAutoTargetHeight(targetHeight);
             }
 
-            const first = data.levels[0];
-            if (first.height) setCurrentLevelResolution(`${first.height}p`);
+            const initialLevel =
+              !isVip && maxAllowedLevelIdx >= 0
+                ? data.levels[maxAllowedLevelIdx]
+                : data.levels[0];
+            if (initialLevel?.height) setCurrentLevelResolution(`${initialLevel.height}p`);
           }
           if (lastPlaybackPosition.current > 0) {
             video.currentTime = lastPlaybackPosition.current;
@@ -316,7 +355,7 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
       video.removeEventListener("error", handleError);
       cleanupHls();
     };
-  }, [activeSrc, streamType, retryKey, cleanupHls, triggerMp4Fallback, updateProgressFromVideo]);
+  }, [activeSrc, streamType, retryKey, isVip, cleanupHls, triggerMp4Fallback, updateProgressFromVideo]);
 
   const handleVideoTimeUpdate = () => {
     const video = videoRef.current;
@@ -351,6 +390,7 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
     <div className="relative w-full h-full bg-black flex items-center justify-center select-none rounded-xl">
       {currentAd &&
       <AdOverlay
+        adId={currentAd.id}
         adUrl={currentAd.adVideoUrl}
         clickUrl={currentAd.clickUrl}
         skipAfter={currentAd.skipAfter}
@@ -365,23 +405,24 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         ref={videoRef}
         poster={poster}
         controls
-        preload="metadata"
+        loop={isLooping}
+        preload={isVip ? "auto" : "metadata"}
         playsInline
         onTimeUpdate={handleVideoTimeUpdate}
-        className="w-full h-full object-contain rounded-xl">
+        className="w-full h-full object-contain sm:rounded-xl">
         
         {streamType === "mp4" && <source src={activeSrc} type="video/mp4" />}
       </video>
 
       {(isFallbackActive || streamType === "hls" && currentLevelResolution) &&
-      <div className="absolute top-3 left-3 z-20 pointer-events-none opacity-80 flex items-center gap-1.5">
+      <div className="absolute top-3 left-3 z-20 pointer-events-none opacity-90 flex items-center gap-1.5">
           {isFallbackActive &&
-        <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-black/60 backdrop-blur-sm text-zinc-300 border border-white/10">
+        <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-sm text-zinc-200 border border-white/15">
               {t("MP4 (Secours)")}
             </span>
         }
           {streamType === "hls" && currentLevelResolution &&
-        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/80 backdrop-blur-sm text-white">
+        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-sm text-white border border-white/15 tabular-nums">
               {currentLevelResolution}
             </span>
         }
@@ -395,6 +436,14 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
         levels={levels}
         currentQualityIndex={currentQualityIndex}
         autoTargetHeight={autoTargetHeight}
+        isVip={isVip}
+        maxFreeHeight={FREE_MAX_HEIGHT}
+        isLooping={isLooping}
+        onToggleLoop={(nextLoop) => {
+          setIsLooping(nextLoop);
+          if (videoRef.current) videoRef.current.loop = nextLoop;
+        }}
+        onRequestUpgrade={() => setLocation("/plans")}
         changeQuality={(idx) => {
           setShowSettingsMenu(false);
           if (!hlsRef.current) return;
@@ -403,11 +452,15 @@ export function HybridVideoPlayer({ src, poster, videoId, fallbackSrc }: {src: s
             hlsRef.current.currentLevel = -1;
             setCurrentQualityIndex(-1);
           } else {
+            const selected = levels[idx];
+            if (!isVip && selected && selected.height > FREE_MAX_HEIGHT) {
+              toast.info(t("player.hd_vip_only"));
+              setLocation("/plans");
+              return;
+            }
             hlsRef.current.currentLevel = idx;
             setCurrentQualityIndex(idx);
 
-            // 🛠️ CORRECTION 2 : Sauvegarde de la qualité manuelle
-            const selected = levels[idx];
             if (selected?.height) {
               localStorage.setItem(QUALITY_OVERRIDE_KEY, String(selected.height));
             }

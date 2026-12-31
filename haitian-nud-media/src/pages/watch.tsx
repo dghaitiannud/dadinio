@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
 import { useTranslation } from "react-i18next";
 import {
   getVideo, getVideos, registerView, requestDownload,
@@ -9,13 +10,26 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { AlertCircle, Lock, Star, Download, Heart, Share2, Copy, Loader2, WifiOff } from "lucide-react";
+import { AlertCircle, Lock, Star, Copy, Loader2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { HybridVideoPlayer } from "@/components/player/hybrid-video-player";
 import { CommentsSection } from "@/components/watch/comments-section";
 import { RelatedVideos } from "@/components/watch/related-videos";
 import { downloadAndSaveVideo, listOfflineVideos } from "@/lib/offline-store";
+import {
+  fetchSyncedFavorites,
+  fetchVideoLikeStatus,
+  recordSyncedWatchHistory,
+  toggleSyncedFavorite,
+  toggleVideoLike,
+} from "@/lib/cloud-library";
+import {
+  AnimatedBookmarkIcon,
+  AnimatedDownloadIcon,
+  AnimatedHeartIcon,
+  AnimatedShareIcon,
+} from "@/components/motion/animated-icons";
 
 const API_BASE_URL = "https://api.haitiannud.com";
 
@@ -49,7 +63,8 @@ export function Watch() {
   const dateLocale = useDateLocale();
   const { id } = useParams<{id: string;}>();
   const { t, i18n } = useTranslation();
-  const { isSignedIn, user, appUser, isLoading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  const { isSignedIn, user, appUser, session, isVip: isUserVip, isLoading: authLoading } = useAuth();
 
   const [video, setVideo] = useState<Video | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -67,9 +82,57 @@ export function Watch() {
 
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [likePending, setLikePending] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false);
+  const [favoritePending, setFavoritePending] = useState(false);
+  const [resolvingVipMedia, setResolvingVipMedia] = useState(false);
 
-  const isUserVip = isSignedIn && appUser && (appUser as any).plan === "vip";
+  useEffect(() => {
+    if (!id) return;
+    void fetchSyncedFavorites(session?.access_token).then((list) => {
+      setIsFavorited(list.some((item) => item.id === id));
+    });
+    void fetchVideoLikeStatus(id, session?.access_token).then((state) => {
+      setIsLiked(state.liked);
+      setLikesCount(state.likesCount);
+    });
+  }, [id, session?.access_token]);
+
+  useEffect(() => {
+    if (!id || !video || !video.isVip || video.videoUrl || !isUserVip || !session?.access_token) {
+      return;
+    }
+    let cancelled = false;
+    setResolvingVipMedia(true);
+    fetch(`https://api.haitiannud.com/api/vip/media/video/${encodeURIComponent(id)}`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (!cancelled && data?.ok && data.video?.video_url) {
+          setVideo((prev) =>
+            prev && prev.id === id
+              ? {
+                  ...prev,
+                  videoUrl: String(data.video.video_url),
+                  thumbnailUrl: prev.thumbnailUrl || String(data.video.thumbnail_url || ""),
+                }
+              : prev
+          );
+        }
+      })
+      .catch((err) => console.warn("Failed to resolve VIP video URL:", err))
+      .finally(() => {
+        if (!cancelled) setResolvingVipMedia(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, video?.id, video?.isVip, video?.videoUrl, isUserVip, session?.access_token]);
 
   useEffect(() => {
     if (!id) return;
@@ -78,15 +141,41 @@ export function Watch() {
       setIsLoadingVideo(true);
       setVideoError(null);
       try {
-        const v = await getVideo(id);
+        let v = await getVideo(id);
+        if (v && v.isVip && !v.videoUrl && isUserVip && session?.access_token) {
+          try {
+            const vipRes = await fetch(
+              `https://api.haitiannud.com/api/vip/media/video/${encodeURIComponent(id)}`,
+              {
+                headers: {
+                  Accept: "application/json",
+                  Authorization: `Bearer ${session.access_token}`,
+                },
+              }
+            );
+            const vipData = await vipRes.json().catch(() => null);
+            if (vipRes.ok && vipData?.ok && vipData.video?.video_url) {
+              v = {
+                ...v,
+                videoUrl: String(vipData.video.video_url),
+                thumbnailUrl: v.thumbnailUrl || String(vipData.video.thumbnail_url || ""),
+              };
+            }
+          } catch (err) {
+            console.warn("Failed to hydrate VIP video URL:", err);
+          }
+        }
         setVideo(v);
 
         if (v) {
-          setLikesCount((v as any).likes_count || Math.floor(v.views * 0.12) || 0);
+          if (typeof (v as any).likes_count === "number" && (v as any).likes_count > 0) {
+            setLikesCount((prev) => Math.max(prev, (v as any).likes_count));
+          }
           registerView(id);
           if (user?.id) {
-            import("@/lib/local-store").then(({ pushWatchHistory }) =>
-            pushWatchHistory({ id, title: v.title, thumbnailUrl: v.thumbnailUrl })
+            void recordSyncedWatchHistory(
+              { id, title: v.title, thumbnailUrl: v.thumbnailUrl },
+              session?.access_token
             );
           }
           getVideos({ category: v.category }).
@@ -114,6 +203,10 @@ export function Watch() {
     };
 
     const checkOffline = async () => {
+      if (!isUserVip) {
+        setIsOfflineAvailable(false);
+        return;
+      }
       try {
         const list = await listOfflineVideos();
         setIsOfflineAvailable(list.some((v) => v.id === id));
@@ -125,7 +218,7 @@ export function Watch() {
     loadVideo();
     loadComments();
     checkOffline();
-  }, [id, user?.id]);
+  }, [id, user?.id, isUserVip]);
 
   const copyLink = async () => {
     try {
@@ -136,21 +229,25 @@ export function Watch() {
     }
   };
 
-  const handleLike = () => {
+  const handleLike = async () => {
+    if (!id) return;
     if (!isSignedIn) {
       toast.error(t("Vous devez être connecté pour aimer cette vidéo"));
       return;
     }
-    setIsAnimating(true);
-    setTimeout(() => setIsAnimating(false), 300);
+    if (likePending) return;
+    setLikePending(true);
+    const optimisticLiked = !isLiked;
+    setIsLiked(optimisticLiked);
+    setLikesCount((prev) => Math.max(0, prev + (optimisticLiked ? 1 : -1)));
 
-    if (isLiked) {
-      setIsLiked(false);
-      setLikesCount((prev) => Math.max(0, prev - 1));
-    } else {
-      setIsLiked(true);
-      setLikesCount((prev) => prev + 1);
-      toast.success(t("Merci pour votre soutien !"));
+    try {
+      const result = await toggleVideoLike(id, session?.access_token);
+      setIsLiked(result.liked);
+      if (result.likesCount !== null) setLikesCount(result.likesCount);
+      if (result.liked) toast.success(t("Merci pour votre soutien !"));
+    } finally {
+      setLikePending(false);
     }
   };
 
@@ -169,14 +266,49 @@ export function Watch() {
     }
   };
 
+  const promptVipUpgrade = (messageKey: string) => {
+    toast.info(t(messageKey));
+    setLocation("/plans");
+  };
+
+  const authorizeVipDownload = async (videoId: string, accessToken: string): Promise<{ url: string }> => {
+    try {
+      const apiRes = await fetch("https://api.haitiannud.com/api/vip/downloads/authorize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ videoId }),
+      });
+      const payload = await apiRes.json().catch(() => null);
+      if (apiRes.ok && payload?.ok && typeof payload.url === "string") {
+        return { url: payload.url };
+      }
+      if (apiRes.status === 403 && payload?.code === "VIP_REQUIRED") {
+        throw new Error("vip_required");
+      }
+      if (apiRes.status === 403 && payload?.code === "ACCOUNT_BLOCKED") {
+        throw new Error("account_blocked");
+      }
+    } catch (err: any) {
+      if (err?.message === "vip_required" || err?.message === "account_blocked") {
+        throw err;
+      }
+    }
+    return requestDownload(videoId, appUser!.id, true, 0);
+  };
+
   const handleDownload = async () => {
-    if (!id || !appUser) return;
-    if (!isSignedIn) {
+    if (!id) return;
+    if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour télécharger"));
+      setLocation(buildLoginUrl(getCurrentRelativeUrl()));
       return;
     }
-    if (video?.isVip && !isUserVip) {
-      toast.error(t("Vidéo VIP Abonnez-vous pour accéder au téléchargement."));
+    if (!isUserVip) {
+      promptVipUpgrade("watch.vip_download_only");
       return;
     }
 
@@ -184,7 +316,7 @@ export function Watch() {
     const toastId = toast.loading(t("Démarrage du téléchargement..."));
 
     try {
-      const res = await requestDownload(id, appUser.id, isUserVip ?? false, appUser.freeDownloadsUsed);
+      const res = await authorizeVipDownload(id, session.access_token);
       const rawDownloadUrl = res.url || video?.videoUrl;
 
       if (!rawDownloadUrl) {
@@ -192,31 +324,39 @@ export function Watch() {
       }
 
       const downloadTargetUrl = getProxyDownloadUrl(rawDownloadUrl, video?.title);
+      const response = await fetch(downloadTargetUrl, {
+        mode: "cors",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("vip_required");
+      }
+      if (!response.ok) {
+        throw new Error(t("Erreur lors du lancement du téléchargement"));
+      }
+
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = downloadTargetUrl;
+      a.href = blobUrl;
       const filename = `${(video?.title || "video").replace(/[^a-zA-Z0-9_\-]/g, "_")}.mp4`;
       a.setAttribute("download", filename);
 
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 
-      toast.success(
-        isUserVip ? t("Téléchargement lancé dans le navigateur !") : t("Téléchargement lancé. {{remaining}} restant(s).", { remaining: res.remaining }),
-        { id: toastId }
-      );
+      toast.success(t("Téléchargement lancé dans le navigateur !"), { id: toastId });
     } catch (e: any) {
-      if (e.message === 'vip_required') {
-        toast.error(t("Abonnement VIP requis pour cette vidéo."), { id: toastId });
-      } else if (e.message === 'quota_exceeded') {
-        toast.error(t("Limite atteinte. Revenez demain ou passez VIP pour un accès illimité."), { id: toastId });
+      if (e?.message === "vip_required") {
+        toast.error(t("watch.vip_download_only"), { id: toastId });
+        setLocation("/plans");
       } else {
-        if (video?.videoUrl) {
-          window.location.href = getProxyDownloadUrl(video.videoUrl, video?.title);
-          toast.success(t("Téléchargement démarré."), { id: toastId });
-        } else {
-          toast.error(e?.message || t("Erreur lors du lancement du téléchargement"), { id: toastId });
-        }
+        toast.error(e?.message || t("Erreur lors du lancement du téléchargement"), { id: toastId });
       }
     } finally {
       setDownloadPending(false);
@@ -224,16 +364,26 @@ export function Watch() {
   };
 
   const handleOfflineDownload = async () => {
-    if (!video || !video.videoUrl) return;
-    if (!isSignedIn) {
+    if (!video || !id) return;
+    if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour regarder hors ligne"));
+      setLocation(buildLoginUrl(getCurrentRelativeUrl()));
       return;
     }
+    if (!isUserVip) {
+      promptVipUpgrade("watch.vip_offline_only");
+      return;
+    }
+    if (!video.videoUrl) return;
+
     setOfflineDownloading(true);
     const toastId = toast.loading(t("Démarrage de la sauvegarde offline..."));
 
     try {
-      const proxiedVideoUrl = getProxyVideoUrl(video.videoUrl);
+      const res = await authorizeVipDownload(id, session.access_token);
+      const rawUrl = res.url || video.videoUrl;
+      const proxiedVideoUrl = getProxyVideoUrl(rawUrl);
+
       await downloadAndSaveVideo(
         video.id,
         proxiedVideoUrl,
@@ -247,12 +397,18 @@ export function Watch() {
           if (pct % 10 === 0) {
             toast.loading(t("Téléchargement offline : {{pct}}%", { pct }), { id: toastId });
           }
-        }
+        },
+        session.access_token
       );
       toast.success(t("Vidéo disponible offline !"), { id: toastId });
       setIsOfflineAvailable(true);
     } catch (e: any) {
       console.error("Erreur Offline :", e);
+      if (e?.message === "vip_required") {
+        toast.error(t("watch.vip_offline_only"), { id: toastId });
+        setLocation("/plans");
+        return;
+      }
       let msg = e?.message || t("Erreur de téléchargement offline");
       if (msg.includes("503") || msg.includes("Failed to fetch")) {
         msg = t("watch.slow_connection");
@@ -319,20 +475,22 @@ export function Watch() {
   }
 
   const hasDescription = Boolean(video.description?.trim());
-  const canDownload = isSignedIn && (!video.isVip || isUserVip);
-  const pill = "h-10 rounded-full bg-muted px-4 text-sm font-medium text-foreground hover:bg-muted/70";
+  const canDownload = isSignedIn && isUserVip;
+  const pill = "h-10 rounded-full border border-border bg-surface-1 px-4 text-sm font-medium text-foreground hover:border-border-strong hover:bg-surface-2";
+  const lockedPill =
+    "h-10 rounded-full border border-border bg-surface-1/60 px-4 text-sm font-medium text-muted-foreground hover:border-vip-border hover:text-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-5 pb-28 pt-6 md:pt-8">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="mx-auto w-full max-w-[1360px] px-4 pb-28 pt-0 sm:px-6 sm:pt-6 md:pt-8">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
         <div className="min-w-0">
-          {/* LECTEUR */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          {/* LECTEUR (edge-to-edge sur mobile, coins arrondis sur tablette/desktop) */}
+          <div className="relative -mx-4 aspect-video w-[calc(100%+2rem)] overflow-hidden bg-black sm:mx-0 sm:w-full sm:rounded-2xl">
             {!isSignedIn ? (
               <PlayerGate
                 title={t("watch.restricted_content")}
-                text={t("Konekte oswa kreye yon kont pou w ka gade videyo sa a.")}
-                href="/login"
+                text={t("watch.login_required_desc", { defaultValue: "Connectez-vous ou créez un compte pour regarder cette vidéo." })}
+                href={buildLoginUrl(getCurrentRelativeUrl())}
                 cta={t("Se connecter")}
               />
             ) : video.isVip && !isUserVip ? (
@@ -342,6 +500,10 @@ export function Watch() {
                 href="/plans"
                 cta={t("Devenir Membre VIP")}
               />
+            ) : resolvingVipMedia ? (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-vip" />
+              </div>
             ) : video.videoUrl ? (
               <HybridVideoPlayer src={video.videoUrl} poster={video.thumbnailUrl || "/logo.jpg"} videoId={video.id} />
             ) : (
@@ -357,13 +519,13 @@ export function Watch() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium text-muted-foreground">{video.category}</span>
               {video.isVip && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">
+                <span className="inline-flex items-center gap-1 rounded-full bg-vip px-2 py-0.5 text-[11px] font-semibold text-vip-foreground">
                   <Star className="h-3 w-3 fill-current" /> {t("common.vip")}
                 </span>
               )}
             </div>
-            <h1 className="mt-1.5 font-serif text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{video.title}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="mt-1.5 font-display text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{video.title}</h1>
+            <p className="mt-2 text-sm tabular-nums text-muted-foreground">
               {t("{{views}} vues", { count: video.views, views: video.views.toLocaleString(i18n.language) })}
               {" · "}
               {formatDistanceToNow(new Date(video.createdAt), { addSuffix: true, locale: dateLocale })}
@@ -372,39 +534,86 @@ export function Watch() {
 
           {/* ACTIONS */}
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            {canDownload && (
+            {canDownload ? (
               <Button
                 onClick={handleDownload}
                 disabled={downloadPending}
-                className="h-10 rounded-full bg-foreground px-5 text-sm font-semibold text-background hover:bg-foreground/90"
+                className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
-                {downloadPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                {downloadPending ? t("Téléchargement...") : t("Télécharger")}
+                {downloadPending ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <AnimatedDownloadIcon size={18} strokeColor="currentColor" interaction="hover" />
+                )}
+                <span>{downloadPending ? t("Téléchargement...") : t("Télécharger")}</span>
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => promptVipUpgrade("watch.vip_download_only")}
+                className={lockedPill}
+              >
+                <Lock className="mr-1.5 h-3.5 w-3.5 text-vip" />
+                {t("Télécharger")}
+                <span className="ml-1.5 rounded-full bg-vip-subtle px-1.5 py-0.5 text-[10px] font-semibold text-vip">
+                  VIP
+                </span>
               </Button>
             )}
 
-            <Button variant="ghost" onClick={handleLike} aria-pressed={isLiked} className={cn(pill, isLiked && "text-red-500")}>
-              <Heart
-                className={cn(
-                  "mr-2 h-4 w-4 transition-transform duration-200",
-                  isAnimating && "scale-125",
-                  isLiked && "fill-red-500 text-red-500",
-                )}
-              />
-              {likesCount > 0 ? likesCount.toLocaleString(i18n.language) : t("J'aime")}
+            <Button
+              variant="ghost"
+              onClick={handleLike}
+              disabled={likePending}
+              aria-pressed={isLiked}
+              className={cn(pill, isLiked && "border-like/40 bg-like/10 text-like")}
+            >
+              <AnimatedHeartIcon active={isLiked} size={18} />
+              <span className="tabular-nums">
+                {likesCount > 0 ? likesCount.toLocaleString(i18n.language) : t("J'aime")}
+              </span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              disabled={favoritePending || !video}
+              aria-pressed={isFavorited}
+              onClick={async () => {
+                if (!video) return;
+                if (!isSignedIn) {
+                  toast.error(t("watch.login_for_favorites"));
+                  return;
+                }
+                setFavoritePending(true);
+                try {
+                  const next = await toggleSyncedFavorite(
+                    { id: video.id, title: video.title, thumbnailUrl: video.thumbnailUrl },
+                    session?.access_token
+                  );
+                  setIsFavorited(next);
+                  toast.success(next ? t("watch.favorite_added") : t("account.favorite_removed"));
+                } finally {
+                  setFavoritePending(false);
+                }
+              }}
+              className={cn(pill, isFavorited && "border-vip-border bg-vip-subtle text-vip")}
+            >
+              <AnimatedBookmarkIcon active={isFavorited} size={18} />
+              <span>{isFavorited ? t("watch.favorited") : t("watch.favorite")}</span>
             </Button>
 
             <Button variant="ghost" onClick={handleShare} className={pill}>
-              <Share2 className="mr-2 h-4 w-4" /> {t("Partager")}
+              <AnimatedShareIcon size={18} interaction="hover" />
+              <span>{t("Partager")}</span>
             </Button>
 
-            <Button variant="ghost" onClick={copyLink} aria-label={t("Copier le lien")} title={t("Copier le lien")} className="h-10 w-10 rounded-full bg-muted p-0 hover:bg-muted/70">
+            <Button variant="ghost" onClick={copyLink} aria-label={t("Copier le lien")} title={t("Copier le lien")} className="h-10 w-10 rounded-full border border-border bg-surface-1 p-0 hover:bg-surface-2">
               <Copy className="h-4 w-4" />
             </Button>
 
-            {canDownload &&
-              (isOfflineAvailable ? (
-                <span className="inline-flex h-10 items-center rounded-full bg-emerald-500/10 px-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+            {canDownload ? (
+              isOfflineAvailable ? (
+                <span className="inline-flex h-10 items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 text-sm font-medium text-emerald-500">
                   <WifiOff className="mr-2 h-4 w-4" /> {t("Disponible offline")}
                 </span>
               ) : (
@@ -415,11 +624,24 @@ export function Watch() {
                     <><WifiOff className="mr-2 h-4 w-4" />{t("watch.watch_offline")}</>
                   )}
                 </Button>
-              ))}
+              )
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => promptVipUpgrade("watch.vip_offline_only")}
+                className={lockedPill}
+              >
+                <Lock className="mr-1.5 h-3.5 w-3.5 text-vip" />
+                {t("watch.watch_offline")}
+                <span className="ml-1.5 rounded-full bg-vip-subtle px-1.5 py-0.5 text-[10px] font-semibold text-vip">
+                  VIP
+                </span>
+              </Button>
+            )}
           </div>
 
           {hasDescription && (
-            <div className="mt-6 rounded-2xl bg-muted/50 p-5">
+            <div className="mt-6 rounded-2xl border border-border bg-surface-1 p-5">
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{video.description}</p>
             </div>
           )}

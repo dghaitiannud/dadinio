@@ -1,148 +1,406 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, Home, Star, User, Menu, LogOut, Radio } from "lucide-react";
+import {
+  Search,
+  HelpCircle,
+  LogOut,
+  User,
+  Crown,
+  Bookmark,
+  Download,
+  History,
+  Shield,
+  Radio,
+  Globe,
+  SunMoon,
+  ChevronRight,
+  Sparkles,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl, getCurrentRelativeUrl } from "@/lib/auth-redirect";
+import { useSupportModal } from "@/lib/support-modal-context";
+import { LIVE_ADMIN_EMAIL } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ThemeToggleButton } from "@/components/motion/primitives";
 import { PwaInstallButton } from "@/components/pwa-install";
 import { cn } from "@/lib/utils";
 
-export function Header() {
-  const { t } = useTranslation();
-  const { isSignedIn, user, appUser, signOut } = useAuth();
-  const [location] = useLocation();
-  const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
+const LANGUAGES = [
+  { code: "fr", label: "FR" },
+  { code: "ht", label: "HT" },
+  { code: "en", label: "EN" },
+  { code: "es", label: "ES" },
+] as const;
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
+  const { t, i18n } = useTranslation();
+  const { isSignedIn, isVip, isAdmin, appUser, signOut } = useAuth();
+  const { openSupport } = useSupportModal();
+  const [location, setLocation] = useLocation();
+  const [popoverOpen, setPopoverOpen] = useState(false);
+
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
+  const loginHref = buildLoginUrl(getCurrentRelativeUrl());
+  const currentLang = (i18n.language || "fr").split("-")[0];
+  const initial = (appUser?.displayName || appUser?.email || "U").charAt(0).toUpperCase();
+  const canAccessLiveStudio = isAdmin || appUser?.email === LIVE_ADMIN_EMAIL;
+
+  useEffect(() => {
+    setPopoverOpen(false);
+  }, [location]);
 
   const handleLogout = async () => {
+    setPopoverOpen(false);
     await signOut();
     window.location.href = basePath || "/";
   };
 
+  const handleLangChange = (code: string) => {
+    i18n.changeLanguage(code);
+    try {
+      localStorage.setItem("i18nextLng", code);
+    } catch {
+      // ignore
+    }
+  };
+
+  const navItems = [
+    { href: "/", label: t("common.home"), match: (loc: string) => loc === "/" },
+    { href: "/shorts", label: t("nav.shorts", { defaultValue: "Shorts" }), match: (loc: string) => loc.startsWith("/shorts") },
+    { href: "/photos", label: t("nav.photos", { defaultValue: "Photos" }), match: (loc: string) => loc === "/photos" || loc.startsWith("/photos/") },
+    {
+      href: "/live",
+      label: t("common.live"),
+      match: (loc: string) => loc.startsWith("/live"),
+      isLive: true,
+    },
+  ];
+
   return (
-    /* 🌐 Ajout de la classe "skiptranslate" si nécessaire, mais ici on laisse Google agir de force avec l'arbre du DOM rafraîchi */
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-5 md:h-16">
-        <div className="flex items-center gap-2">
-          <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden mr-2">
-                <Menu className="h-5 w-5" />
-                <span className="sr-only">{t('nav.menu')}</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-[300px] sm:w-[400px] border-r-border">
-              <SheetHeader>
-                <SheetTitle className="text-left font-serif text-xl">{t("HAITIAN NUD")}</SheetTitle>
-              </SheetHeader>
-              <nav className="flex flex-col gap-4 mt-8">
-                <Link href="/" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 px-2 py-2 text-lg hover:text-primary transition-colors">
-                  <Home className="h-5 w-5" /> <span>{t('common.home')}</span>
-                </Link>
-                <Link href="/search" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 px-2 py-2 text-lg hover:text-primary transition-colors">
-                  <Search className="h-5 w-5" /> <span>{t('common.search')}</span>
-                </Link>
-                <Link href="/plans" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 px-2 py-2 text-lg hover:text-primary transition-colors">
-                  <Star className="h-5 w-5" /> <span>{t('nav.become_vip')}</span>
-                </Link>
-
-                {isSignedIn &&
-                <Link href="/live" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 px-2 py-2 text-lg text-red-500 font-semibold hover:text-red-600 transition-colors">
-                    <Radio className="h-5 w-5" /> <span>{t('common.live')}</span>
-                  </Link>
-                }
-
-                <div className="mt-4 pt-4 border-t border-border">
-                  {isSignedIn ?
-                  <>
-                      <Link href="/account" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-3 px-2 py-2 text-lg hover:text-primary transition-colors">
-                        <User className="h-5 w-5" /> <span>{t('nav.my_account')}</span>
-                      </Link>
-                      <div className="px-2 mt-4">
-                        <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => {handleLogout();setIsMenuOpen(false);}}>
-                          <LogOut className="h-4 w-4 mr-2" /> <span>{t('nav.logout')}</span>
-                        </Button>
-                      </div>
-                    </> :
-
-                  <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                      <Button className="w-full"><span>{t('nav.login')}</span></Button>
-                    </Link>
-                  }
-                </div>
-              </nav>
-            </SheetContent>
-          </Sheet>
-          <Link href="/" className="flex items-center gap-2">
-            <img src={`${basePath}/logo.jpg`} alt="Logo" className="h-8 w-8 rounded object-cover" />
-            <span className="font-serif font-bold text-xl tracking-tight hidden sm:inline-block">
-              {t("HAITIAN NUD")}
+    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
+      <div className="mx-auto flex h-14 w-full max-w-[1360px] items-center justify-between gap-3 px-4 md:h-16 md:px-6">
+        {/* Left: Brand + Desktop Navigation */}
+        <div className="flex items-center gap-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <img
+              src={`${basePath}/logo.jpg`}
+              alt="HAITIAN NUD"
+              className="h-8 w-8 rounded-lg object-cover ring-1 ring-border"
+            />
+            <span className="font-display text-base font-bold tracking-tight text-foreground sm:text-lg">
+              HAITIAN NUD
             </span>
           </Link>
+
+          <nav
+            aria-label={t("footer.navigation")}
+            className="hidden items-center gap-1 md:flex"
+          >
+            {navItems.map((item) => {
+              const active = item.match(location);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-surface-2 text-foreground"
+                      : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground"
+                  )}
+                >
+                  {item.isLive && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden="true" />
+                  )}
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {[
-            { href: "/", label: t("common.home") },
-            { href: "/search", label: t("common.search") },
-          ].map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
-                location === l.href ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {l.label}
-            </Link>
-          ))}
-          {isSignedIn && (
-            <Link
-              href="/live"
-              className={cn(
-                "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
-                location === "/live" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden /> {t("common.live")}
-            </Link>
-          )}
-        </nav>
+        {/* Right: Search, Support, VIP CTA, Account Popover */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Desktop Cmd+K Search Trigger */}
+          <button
+            type="button"
+            onClick={() => (onOpenSearch ? onOpenSearch() : setLocation("/search"))}
+            aria-label={t("common.search")}
+            className="hidden h-9 w-56 items-center justify-between rounded-full border border-border bg-surface-1 px-3.5 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t("search.quick_placeholder", { defaultValue: "Rechercher vidéos, photos..." })}</span>
+            </span>
+            <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              ⌘K
+            </kbd>
+          </button>
 
-        <div className="flex items-center gap-3">
-          <Link href="/search" className="text-muted-foreground transition-colors hover:text-foreground md:hidden" aria-label={t("common.search")}>
+          {/* Mobile & Tablet Search icon */}
+          <button
+            type="button"
+            onClick={() => (onOpenSearch ? onOpenSearch() : setLocation("/search"))}
+            aria-label={t("common.search")}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          >
             <Search className="h-5 w-5" />
-          </Link>
-          <div className="hidden md:block"><PwaInstallButton /></div>
-          {appUser?.plan !== "vip" && (
+          </button>
+
+          {/* Support / Help Center Trigger (replaces floating chatbot) */}
+          <button
+            type="button"
+            onClick={() => openSupport("assistant")}
+            aria-label={t("support.help_center", { defaultValue: "Centre d'aide" })}
+            title={t("support.help_center", { defaultValue: "Centre d'aide" })}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <HelpCircle className="h-5 w-5" />
+          </button>
+
+          <div className="hidden xl:block">
+            <PwaInstallButton />
+          </div>
+
+          {/* Discreet VIP CTA when not VIP (direct access without cluttering Bottom Nav) */}
+          {!isVip && (
             <Link
               href="/plans"
-              className="hidden h-8 items-center rounded-full bg-amber-400 px-4 text-sm font-semibold text-black transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-full bg-vip px-4 text-xs font-semibold text-vip-foreground transition-colors hover:bg-vip-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vip sm:inline-flex"
             >
-              {t("nav.become_vip")}
+              <Crown className="h-3.5 w-3.5" />
+              <span>{t("nav.become_vip")}</span>
             </Link>
           )}
+
+          {/* Signed-in Account Popover (YouTube-inspired Desktop + Quick Mobile Menu) */}
           {isSignedIn ? (
-            <Link href="/account" aria-label={t("common.account")} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-              <Avatar
-                className={cn(
-                  "h-8 w-8",
-                  appUser?.plan === "vip" && "ring-2 ring-amber-400 ring-offset-2 ring-offset-background",
-                )}
+            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t("common.account")}
+                  className="rounded-full p-0.5 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Avatar
+                    className={cn(
+                      "h-8 w-8 sm:h-9 sm:w-9",
+                      isVip && "ring-2 ring-vip ring-offset-2 ring-offset-background"
+                    )}
+                  >
+                    <AvatarFallback className="bg-surface-2 text-xs font-semibold text-foreground sm:text-sm">
+                      {initial}
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
+              </PopoverTrigger>
+
+              <PopoverContent
+                align="end"
+                sideOffset={10}
+                className="w-[300px] overflow-hidden rounded-2xl border border-border-strong bg-popover p-0 shadow-2xl"
               >
-                <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
-                  {(appUser?.displayName || appUser?.email || "U").charAt(0).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
+                {/* Identity Header */}
+                <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
+                  <Avatar
+                    className={cn(
+                      "h-10 w-10 shrink-0",
+                      isVip && "ring-2 ring-vip ring-offset-2 ring-offset-popover"
+                    )}
+                  >
+                    <AvatarFallback className="bg-surface-2 text-sm font-semibold text-foreground">
+                      {initial}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {appUser?.displayName || t("Utilisateur")}
+                      </p>
+                      {isVip && (
+                        <span className="shrink-0 rounded-full bg-vip px-1.5 py-0.5 text-[10px] font-bold text-vip-foreground">
+                          VIP
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">{appUser?.email}</p>
+                    <Link
+                      href="/account"
+                      onClick={() => setPopoverOpen(false)}
+                      className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-vip hover:underline"
+                    >
+                      {t("account.view_profile", { defaultValue: "Afficher votre compte" })}
+                      <ChevronRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Group 1: Membership & Admin */}
+                <div className="border-b border-border py-1.5">
+                  <Link
+                    href="/plans"
+                    onClick={() => setPopoverOpen(false)}
+                    className="flex items-center justify-between px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Crown className="h-4 w-4 text-vip" />
+                      <span>
+                        {isVip
+                          ? t("account.manage_vip", { defaultValue: "Mon abonnement VIP" })
+                          : t("nav.become_vip")}
+                      </span>
+                    </span>
+                    {!isVip && (
+                      <span className="rounded-full bg-vip-subtle px-2 py-0.5 text-[10px] font-semibold text-vip">
+                        VIP
+                      </span>
+                    )}
+                  </Link>
+
+                  {isVip && (
+                    <Link
+                      href="/vip-catalog"
+                      onClick={() => setPopoverOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                    >
+                      <Sparkles className="h-4 w-4 text-muted-foreground" />
+                      <span>{t("account.vip_catalog", { defaultValue: "Catalogue VIP" })}</span>
+                    </Link>
+                  )}
+
+                  {isAdmin && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setPopoverOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                    >
+                      <Shield className="h-4 w-4 text-muted-foreground" />
+                      <span>Admin</span>
+                    </Link>
+                  )}
+
+                  {canAccessLiveStudio && (
+                    <Link
+                      href="/admin-live"
+                      onClick={() => setPopoverOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                    >
+                      <Radio className="h-4 w-4 text-live" />
+                      <span>{t("Studio Live")}</span>
+                    </Link>
+                  )}
+                </div>
+
+                {/* Group 2: Library */}
+                <div className="border-b border-border py-1.5">
+                  <Link
+                    href="/account?tab=favorites"
+                    onClick={() => setPopoverOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <Bookmark className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("account.favorites")}</span>
+                  </Link>
+                  <Link
+                    href="/downloads"
+                    onClick={() => setPopoverOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <Download className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("common.downloads")}</span>
+                  </Link>
+                  <Link
+                    href="/account?tab=history"
+                    onClick={() => setPopoverOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <History className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("account.history")}</span>
+                  </Link>
+                </div>
+
+                {/* Group 3: Quick Preferences (Theme & Language) */}
+                <div className="border-b border-border px-4 py-2.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2.5 text-sm text-foreground">
+                      <SunMoon className="h-4 w-4 text-muted-foreground" />
+                      <span>{t("account.appearance", { defaultValue: "Apparence" })}</span>
+                    </span>
+                    <ThemeToggleButton
+                      showLabel
+                      darkLabel={t("account.theme_dark", { defaultValue: "Sombre" })}
+                      lightLabel={t("account.theme_light", { defaultValue: "Clair" })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2.5 text-sm text-foreground">
+                      <Globe className="h-4 w-4 text-muted-foreground" />
+                      <span>{t("account.language_short", { defaultValue: "Langue" })}</span>
+                    </span>
+                    <div className="inline-flex rounded-full border border-border bg-surface-1 p-0.5">
+                      {LANGUAGES.map((l) => (
+                        <button
+                          key={l.code}
+                          type="button"
+                          onClick={() => handleLangChange(l.code)}
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                            currentLang === l.code
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {l.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Group 4: Support & Sign Out */}
+                <div className="py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPopoverOpen(false);
+                      openSupport("assistant");
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("support.help_center", { defaultValue: "Centre d'aide & Assistant" })}</span>
+                  </button>
+                  <Link
+                    href="/account"
+                    onClick={() => setPopoverOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("account.settings")}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>{t("nav.logout")}</span>
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
           ) : (
-            <Link href="/login">
-              <Button size="sm" variant="outline" className="h-8 rounded-full px-4">
-                <span>{t("nav.login")}</span>
+            <Link href={loginHref}>
+              <Button size="sm" variant="default" className="h-9 rounded-full px-4 text-xs font-semibold">
+                {t("nav.login")}
               </Button>
             </Link>
           )}

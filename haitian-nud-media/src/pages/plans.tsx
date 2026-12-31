@@ -1,75 +1,125 @@
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl } from "@/lib/auth-redirect";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
+import { useSiteSettings } from "@/lib/site-settings";
+import { useSupportModal } from "@/lib/support-modal-context";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowUpRight, BellRing, Check, Copy, Crown, FileImage,
-  Loader2, Lock, ShieldAlert, ShieldCheck, Zap, Hand,
+  ArrowLeft,
+  ArrowUpRight,
+  Ban,
+  BellRing,
+  Check,
+  Copy,
+  Crown,
+  Download,
+  FileImage,
+  Film,
+  Gauge,
+  Hand,
+  Headphones,
+  HelpCircle,
+  Infinity as InfinityIcon,
+  Loader2,
+  Lock,
+  MonitorPlay,
+  ShieldAlert,
+  ShieldCheck,
+  Tv,
+  UserPlus,
+  Zap,
 } from "lucide-react";
 import { PaymentLogos } from "@/components/payment-logos";
+import {
+  AnimatedStepper,
+  DiscreteTabs,
+  MOTION_SPRINGS,
+  TransactionStatusBadge,
+} from "@/components/motion/primitives";
 import { cn } from "@/lib/utils";
-
 import { isPushSupported, getPushPermission, subscribeToPush, notifyAdminsOfVipRequest } from "@/lib/push-notifications";
 
-const COMMUNITY_LINKS = [
-  { label: "Group WhatsApp 1", url: "https://chat.whatsapp.com/LOPVxj4kg01Eeol3La0oWC?s=cl&p=a&ilr=4&amv=2" },
-  { label: "Group WhatsApp 2", url: "https://chat.whatsapp.com/L0pruKgrYrcBTtNJZ1qXpv?s=cl&p=a&ilr=4&amv=2" },
-  { label: "Canal Telegram", url: "https://t.me/hatiannud_canal" },
-];
-
-// `name` reste en français : c'est la valeur enregistrée en base (vip_requests.plan_name).
-// L'affichage passe par t(`plans.name.${id}`).
 const SUBSCRIPTION_PLANS = [
-  { id: "decouverte", name: "Découverte", priceUsd: 6, htg: 750, days: 7 },
-  { id: "starter", name: "Starter", priceUsd: 8, htg: 1000, days: 10 },
-  { id: "standard", name: "Standard", priceUsd: 11, htg: 1375, days: 15 },
-  { id: "avantage", name: "Avantage", priceUsd: 20, htg: 2500, days: 30, popular: true },
-  { id: "prolonje", name: "Prolonje", priceUsd: 24, htg: 3000, days: 40 },
-  { id: "confort", name: "Confort", priceUsd: 60, htg: 7500, days: 105 },
-  { id: "vip_privilege", name: "VIP Privilège", priceUsd: 200, htg: 25000, days: 365 },
+  { id: "decouverte", name: "Découverte", priceUsd: 7, htg: 900, days: 7 },
+  { id: "mensuel", name: "Mensuel", priceUsd: 23, htg: 3000, days: 30, popular: true },
+  { id: "trimestriel", name: "Trimestriel", priceUsd: 69, htg: 9000, days: 90 },
+  { id: "annuel", name: "Annuel", priceUsd: 215, htg: 28000, days: 365, saveBadgeKey: "plans.save_22" as const },
 ];
 
 type Plan = (typeof SUBSCRIPTION_PLANS)[number];
 type Step = "info" | "payment" | "success";
 type Method = "auto" | "manual";
 
-const BASE_DAILY = SUBSCRIPTION_PLANS[0].priceUsd / SUBSCRIPTION_PLANS[0].days;
-const dailyOf = (p: Plan) => p.priceUsd / p.days;
-const savingOf = (p: Plan) => Math.round((1 - dailyOf(p) / BASE_DAILY) * 100);
-
-const NATCASH_NUMBER = "+509 32 49 24 65";
-const NATCASH_NAME = "Dafca Saint Vill";
+const VIP_BENEFITS = [
+  { key: "plans.benefit_unlimited_access", icon: InfinityIcon },
+  { key: "plans.benefit_ad_free", icon: Ban },
+  { key: "plans.benefit_support_247", icon: Headphones, hasSupportLinks: true },
+  { key: "plans.benefit_full_hd", icon: MonitorPlay },
+  { key: "plans.benefit_multi_device", icon: Tv },
+  { key: "plans.benefit_friend_profile", icon: UserPlus },
+  { key: "plans.benefit_creators_catalog", icon: Film },
+  { key: "plans.benefit_fast_playback", icon: Gauge },
+  { key: "plans.benefit_offline_downloads", icon: Download },
+] as const;
 
 export function Plans() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, appUser, isVip: isUserVip } = useAuth();
+  const { settings } = useSiteSettings();
+  const { openSupport } = useSupportModal();
   const [, setLocation] = useLocation();
 
-  const isUserVip = isSignedIn && appUser && (appUser as any).plan === "vip";
   const supported = isPushSupported();
 
   const [step, setStep] = useState<Step>("info");
-  const [selectedPlanId, setSelectedPlanId] = useState<string>("avantage");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>("mensuel");
+  const [showRenewalPlans, setShowRenewalPlans] = useState(false);
   const [method, setMethod] = useState<Method>("auto");
   const [origin, setOrigin] = useState<"abroad" | "haiti">("haiti");
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pushPending, setPushPending] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const supportContacts = {
+    whatsappUrl: settings.support_whatsapp_url,
+    telegramUrl: settings.support_telegram_url,
+  };
+  const natcashNumber = settings.manual_natcash_number;
+  const natcashName = settings.manual_natcash_name;
+  const communityLinks = [
+    { label: t("Groupe WhatsApp VIP 1"), url: settings.community_whatsapp_group_1_url },
+    { label: t("Groupe WhatsApp VIP 2"), url: settings.community_whatsapp_group_2_url },
+    { label: t("Canal officiel Telegram"), url: settings.social_telegram_channel_url },
+  ].filter((item) => Boolean(item.url));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
-  const selectedPlan = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlanId) || SUBSCRIPTION_PLANS[3];
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const selectedPlan = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlanId) || SUBSCRIPTION_PLANS[1];
   const planName = (p: Plan) => t(`plans.name.${p.id}`);
-  const fmtDays = (n: number) => t("plans.days_count", { days: n });
-  const fmtHtg = (n: number) => `${n.toLocaleString(i18n.language)} HTG`;
-  const fmtDaily = (p: Plan) =>
-    t("plans.per_day", { price: dailyOf(p).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) });
+  const planDuration = (p: Plan) => t(`plans.duration.${p.id}`);
+  const fmtHtg = (n: number) => t("plans.htg_currency", { amount: n.toLocaleString(i18n.language) });
+  const fmtPriceLine = (p: Plan) =>
+    t("plans.price_line", { htg: p.htg.toLocaleString(i18n.language), usd: p.priceUsd });
 
   const accessUntil = useMemo(() => {
     const d = new Date();
@@ -117,11 +167,12 @@ export function Plans() {
 
   const copyNumber = async () => {
     try {
-      await navigator.clipboard.writeText(NATCASH_NUMBER.replace(/\s/g, ""));
+      await navigator.clipboard.writeText(natcashNumber.replace(/\s/g, ""));
       setCopied(true);
+      toast.success(t("plans.copied"));
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      /* clipboard indisponible : le numéro reste lisible à l'écran */
+      // number stays visible
     }
   };
 
@@ -164,8 +215,7 @@ export function Plans() {
       if (dbError) throw dbError;
 
       try {
-        const notified = await notifyAdminsOfVipRequest();
-        if (!notified) console.warn("La demande VIP est enregistrée, mais la notification admin n'a pas été envoyée.");
+        await notifyAdminsOfVipRequest();
       } catch (pushErr) {
         console.error("Échec notification admin:", pushErr);
       }
@@ -173,7 +223,6 @@ export function Plans() {
       toast.success(t("Preuve de paiement reçue avec succès !"));
       setStep("success");
     } catch (err: any) {
-      console.error(err);
       toast.error(err?.message || t("Une erreur est survenue lors de l'envoi."));
     } finally {
       setIsSubmitting(false);
@@ -182,7 +231,7 @@ export function Plans() {
 
   const goToPayment = () => {
     if (!isSignedIn) {
-      setLocation("/login");
+      setLocation(buildLoginUrl("/plans"));
       return;
     }
     setStep("payment");
@@ -190,101 +239,190 @@ export function Plans() {
 
   const startAutomatic = () => setLocation(`/tranzak-checkout?planId=${selectedPlan.id}`);
 
-  /* ---------- Récapitulatif (commun aux étapes 1 et 2) ---------- */
+  const stepIndex = step === "info" ? 0 : step === "payment" ? 1 : 2;
+
+  const BenefitsSection = (
+    <div className="mt-12">
+      <div className="mb-5">
+        <h2 className="font-display text-2xl font-semibold tracking-tight">{t("plans.benefits_title")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("plans.benefits_subtitle")}</p>
+      </div>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {VIP_BENEFITS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li
+              key={item.key}
+              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-1 p-4"
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vip-subtle text-vip">
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium leading-snug text-foreground">{t(item.key)}</p>
+                {"hasSupportLinks" in item && item.hasSupportLinks && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {supportContacts.whatsappUrl && (
+                      <a
+                        href={supportContacts.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-vip-border hover:text-vip"
+                      >
+                        WhatsApp <ArrowUpRight className="h-3 w-3" />
+                      </a>
+                    )}
+                    {supportContacts.telegramUrl && (
+                      <a
+                        href={supportContacts.telegramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-vip-border hover:text-vip"
+                      >
+                        Telegram <ArrowUpRight className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
   const Summary = (
-    <aside className="rounded-3xl border border-border bg-card p-6">
-      <p className="text-sm text-muted-foreground">{t("plans.summary_title")}</p>
-      <div className="mt-1 flex items-baseline justify-between gap-3">
-        <h3 className="font-serif text-2xl font-semibold tracking-tight">{planName(selectedPlan)}</h3>
-        <span className="text-sm text-muted-foreground">{fmtDays(selectedPlan.days)}</span>
+    <aside className="rounded-3xl border border-border bg-surface-1 p-6 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {t("plans.summary_title")}
+        </p>
+        <span className="rounded-full bg-vip-subtle px-2.5 py-0.5 text-[11px] font-semibold text-vip">
+          VIP
+        </span>
+      </div>
+      <div className="mt-2 flex items-baseline justify-between gap-3">
+        <h3 className="font-display text-2xl font-semibold tracking-tight">{planName(selectedPlan)}</h3>
+        <span className="text-sm text-muted-foreground">{planDuration(selectedPlan)}</span>
       </div>
 
       <div className="mt-6 flex items-end justify-between border-t border-border pt-5">
         <span className="text-sm text-muted-foreground">{t("plans.total")}</span>
         <div className="text-right">
-          <div className="font-serif text-4xl font-semibold leading-none tracking-tight tabular-nums">
-            {selectedPlan.priceUsd} <span className="text-xl font-medium text-muted-foreground">$</span>
+          <div className="font-display text-3xl font-semibold leading-none tracking-tight tabular-nums">
+            {fmtHtg(selectedPlan.htg)}
           </div>
-          <div className="mt-1.5 text-sm text-muted-foreground tabular-nums">{fmtHtg(selectedPlan.htg)}</div>
+          <div className="mt-1.5 text-sm tabular-nums text-muted-foreground">
+            ${selectedPlan.priceUsd} USD
+          </div>
         </div>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("plans.access_until", { date: accessUntil })}</p>
 
-      <ul className="mt-6 space-y-2.5 border-t border-border pt-5 text-sm">
-        {(["plans.includes_media", "plans.includes_catalog", "plans.includes_community"] as const).map((k) => (
+      <ul className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
+        {(
+          [
+            "plans.benefit_unlimited_access",
+            "plans.benefit_ad_free",
+            "plans.benefit_full_hd",
+            "plans.benefit_offline_downloads",
+          ] as const
+        ).map((k) => (
           <li key={k} className="flex items-start gap-2.5">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" strokeWidth={2.5} />
-            <span>{t(k)}</span>
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-vip" strokeWidth={2.5} />
+            <span className="text-foreground/90">{t(k)}</span>
           </li>
         ))}
       </ul>
+
+      <button
+        type="button"
+        onClick={() => openSupport("assistant")}
+        className="mt-6 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+      >
+        <HelpCircle className="h-3.5 w-3.5" />
+        <span>{t("plans.need_help_payment", { defaultValue: "Une question sur le paiement ?" })}</span>
+      </button>
     </aside>
   );
 
-  const Stepper = (
-    <ol className="mb-10 flex items-center gap-3 text-sm">
-      {(["info", "payment", "success"] as Step[]).map((s, i) => {
-        const labels = { info: "plans.step_plan", payment: "plans.step_payment", success: "plans.step_done" } as const;
-        const order = { info: 0, payment: 1, success: 2 };
-        const state = order[s] < order[step] ? "done" : s === step ? "current" : "todo";
-        return (
-          <li key={s} className="flex items-center gap-3" aria-current={state === "current" ? "step" : undefined}>
-            {i > 0 && <span className="h-px w-6 bg-border sm:w-10" aria-hidden />}
-            <span
-              className={cn(
-                "flex items-center gap-2",
-                state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold",
-                  state === "todo" && "border border-border",
-                  state === "current" && "bg-foreground text-background",
-                  state === "done" && "bg-amber-400 text-black",
-                )}
-              >
-                {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : i + 1}
-              </span>
-              <span className={cn(state !== "current" && "hidden sm:inline")}>{t(labels[s])}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-
   return (
-    <div className="mx-auto min-h-screen w-full max-w-6xl px-5 pb-44 pt-10 md:pb-24 md:pt-16">
-      {step !== "success" && Stepper}
+    <div className="mx-auto min-h-screen w-full max-w-[1200px] px-4 pb-44 pt-8 sm:px-6 md:pb-24 md:pt-14">
+      {step !== "success" && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <AnimatedStepper
+            currentIndex={stepIndex}
+            steps={[
+              { id: "info", label: t("plans.step_plan") },
+              { id: "payment", label: t("plans.step_payment") },
+              { id: "success", label: t("plans.step_done") },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => openSupport("assistant")}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>{t("support.help_center", { defaultValue: "Centre d'aide" })}</span>
+          </button>
+        </div>
+      )}
 
-      {/* ================= ÉTAPE 1 : FORMULES ================= */}
+      {/* ================= STEP 1: SELECT PLAN ================= */}
       {step === "info" && (
-        <div className="animate-fade-in">
-          {isUserVip ? (
-            <div className="mx-auto max-w-md py-10 text-center">
-              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 text-black">
-                <Crown className="h-6 w-6" />
+        <div className="animate-page-fade">
+          {isUserVip && !showRenewalPlans ? (
+            <div className="mx-auto max-w-3xl py-6">
+              <div className="mx-auto max-w-md text-center">
+                <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-vip text-vip-foreground">
+                  <Crown className="h-6 w-6" />
+                </div>
+                <TransactionStatusBadge
+                  state="success"
+                  label={t("plans.vip_active_title")}
+                  className="mb-4"
+                />
+                <h1 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">
+                  {t("plans.vip_active_title")}
+                </h1>
+                <p className="mt-3 text-sm text-muted-foreground">{t("plans.vip_active_sub")}</p>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Button
+                    variant="vip"
+                    size="lg"
+                    onClick={() => setLocation("/vip-catalog")}
+                    className="rounded-full"
+                  >
+                    {t("Explorer le catalogue privé")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setShowRenewalPlans(true)}
+                    className="rounded-full"
+                  >
+                    {t("account.extend")}
+                  </Button>
+                </div>
               </div>
-              <h1 className="font-serif text-3xl font-semibold tracking-tight md:text-4xl">{t("plans.vip_active_title")}</h1>
-              <p className="mt-3 text-muted-foreground">{t("plans.vip_active_sub")}</p>
-              <Button
-                onClick={() => setLocation("/vip-catalog")}
-                className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300"
-              >
-                {t("Explorer le catalogue privé")}
-              </Button>
+              {BenefitsSection}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
               <section className="lg:col-span-7">
-                <h1 className="font-serif text-4xl font-semibold tracking-tight md:text-5xl">{t("plans.hero_title")}</h1>
-                <p className="mt-4 max-w-md text-lg text-muted-foreground">{t("plans.hero_sub")}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-vip">
+                  HAITIAN NUD VIP
+                </p>
+                <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">
+                  {t("plans.hero_title")}
+                </h1>
+                <p className="mt-3 max-w-lg text-base text-muted-foreground">{t("plans.hero_sub")}</p>
 
-                <div role="radiogroup" aria-label={t("plans.hero_title")} className="mt-10 space-y-2.5">
+                <div role="radiogroup" aria-label={t("plans.hero_title")} className="mt-8 space-y-3">
                   {SUBSCRIPTION_PLANS.map((p) => {
                     const selected = p.id === selectedPlanId;
-                    const saving = savingOf(p);
                     return (
                       <button
                         key={p.id}
@@ -293,77 +431,97 @@ export function Plans() {
                         aria-checked={selected}
                         onClick={() => setSelectedPlanId(p.id)}
                         className={cn(
-                          "group flex w-full items-center gap-4 rounded-2xl border px-5 py-4 text-left outline-none transition-colors",
-                          "focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                          selected
-                            ? "border-amber-400 bg-amber-400/[0.06] ring-1 ring-amber-400"
-                            : "border-border hover:border-foreground/30",
+                          "relative flex w-full items-center gap-4 rounded-2xl border bg-surface-1 px-5 py-4 text-left outline-none transition-colors",
+                          "focus-visible:ring-2 focus-visible:ring-vip focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                          selected ? "border-vip bg-vip-subtle" : "border-border hover:border-border-strong"
                         )}
                       >
+                        {selected && (
+                          <motion.span
+                            layoutId="selected-plan-ring"
+                            transition={MOTION_SPRINGS.snappy}
+                            className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-vip"
+                          />
+                        )}
+
                         <span
-                          aria-hidden
+                          aria-hidden="true"
                           className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                            selected ? "border-amber-400 bg-amber-400" : "border-muted-foreground/40",
+                            "relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                            selected ? "border-vip bg-vip text-vip-foreground" : "border-muted-foreground/40"
                           )}
                         >
-                          {selected && <Check className="h-3 w-3 text-black" strokeWidth={3.5} />}
+                          {selected && <Check className="h-3 w-3" strokeWidth={3.5} />}
                         </span>
 
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <span className="text-base font-semibold">{planName(p)}</span>
+                        <span className="relative z-10 min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-base font-semibold text-foreground">
+                              {planName(p)} ({planDuration(p)})
+                            </span>
                             {p.popular && (
-                              <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">
+                              <span className="rounded-full bg-vip px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-vip-foreground">
                                 {t("plans.most_chosen")}
                               </span>
                             )}
-                          </span>
-                          <span className="mt-0.5 block text-sm text-muted-foreground">
-                            {fmtDays(p.days)} · {fmtDaily(p)}
-                            {saving > 0 && (
-                              <span className="ml-2 font-medium text-emerald-600 dark:text-emerald-400">
-                                {t("plans.save_pct", { pct: saving })}
+                            {"saveBadgeKey" in p && p.saveBadgeKey && (
+                              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-500">
+                                {t(p.saveBadgeKey)}
                               </span>
                             )}
                           </span>
+                          <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
+                            {fmtPriceLine(p)}
+                          </span>
                         </span>
 
-                        <span className="shrink-0 text-right">
-                          <span className="block font-serif text-xl font-semibold tabular-nums">{p.priceUsd} $</span>
-                          <span className="block text-xs text-muted-foreground tabular-nums">{fmtHtg(p.htg)}</span>
+                        <span className="relative z-10 shrink-0 text-right">
+                          <span className="block font-display text-xl font-semibold tabular-nums text-foreground">
+                            {fmtHtg(p.htg)}
+                          </span>
+                          <span className="block text-xs tabular-nums text-muted-foreground">
+                            ${p.priceUsd} USD
+                          </span>
                         </span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="mt-12">
-                  <h2 className="text-sm font-semibold text-muted-foreground">{t("plans.communities_title")}</h2>
-                  <div className="mt-3 divide-y divide-border rounded-2xl border border-border">
-                    {COMMUNITY_LINKS.map((l) => (
-                      <a
-                        key={l.url}
-                        href={l.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between px-5 py-3.5 text-sm transition-colors hover:bg-muted/40"
-                      >
-                        <span className="font-medium">{l.label}</span>
-                        <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
-                      </a>
-                    ))}
+                {/* Note de sécurité sous les formules (le CTA mobile est fixé dans la capsule flottante) */}
+                <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground lg:hidden">
+                  <Lock className="h-3.5 w-3.5" /> {t("plans.secure_note")}
+                </p>
+
+                {BenefitsSection}
+
+                {communityLinks.length > 0 && (
+                  <div className="mt-12">
+                    <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                      {t("plans.communities_title")}
+                    </h2>
+                    <div className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-1">
+                      {communityLinks.map((l) => (
+                        <a
+                          key={`${l.label}-${l.url}`}
+                          href={l.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between px-5 py-3.5 text-sm transition-colors hover:bg-surface-2"
+                        >
+                          <span className="font-medium">{l.label}</span>
+                          <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                        </a>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </section>
 
               <div className="hidden lg:col-span-5 lg:block">
                 <div className="sticky top-24 space-y-4">
                   {Summary}
-                  <Button
-                    onClick={goToPayment}
-                    className="h-12 w-full rounded-full bg-amber-400 text-base font-semibold text-black hover:bg-amber-300"
-                  >
+                  <Button variant="vip" size="lg" onClick={goToPayment} className="w-full rounded-full">
                     {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")}
                   </Button>
                   <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -372,66 +530,74 @@ export function Plans() {
                 </div>
               </div>
 
-              {/* Barre d'action mobile */}
-              <div className="fixed inset-x-0 bottom-[84px] z-40 px-4 lg:hidden">
-                <div className="mx-auto flex max-w-md items-center gap-4 rounded-2xl border border-border bg-background/90 p-3 pl-5 shadow-xl backdrop-blur-xl">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{planName(selectedPlan)}</div>
-                    <div className="text-xs text-muted-foreground tabular-nums">
-                      {selectedPlan.priceUsd} $ · {fmtHtg(selectedPlan.htg)}
+              {/* Sticky Floating Mobile Bar above Liquid Glass Bottom Nav (no chat button overlap) */}
+              {typeof document !== "undefined" &&
+                createPortal(
+                  <div className="pointer-events-none fixed inset-x-0 bottom-[82px] z-40 px-3 md:bottom-5 lg:hidden">
+                    <div className="liquid-glass pointer-events-auto mx-auto flex max-w-[392px] items-center gap-3 rounded-full p-2 pl-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-foreground">
+                          {planName(selectedPlan)}
+                        </div>
+                        <div className="truncate text-[11px] tabular-nums text-muted-foreground">
+                          {fmtPriceLine(selectedPlan)}
+                        </div>
+                      </div>
+                      <Button
+                        variant="vip"
+                        size="sm"
+                        onClick={goToPayment}
+                        className="h-10 shrink-0 rounded-full px-5 text-xs font-semibold"
+                      >
+                        {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")}
+                      </Button>
                     </div>
-                  </div>
-                  <Button
-                    onClick={goToPayment}
-                    className="h-11 shrink-0 rounded-full bg-amber-400 px-6 font-semibold text-black hover:bg-amber-300"
-                  >
-                    {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")}
-                  </Button>
-                </div>
-              </div>
+                  </div>,
+                  document.body
+                )}
             </div>
           )}
         </div>
       )}
 
-      {/* ================= ÉTAPE 2 : PAIEMENT ================= */}
+      {/* ================= STEP 2: PAYMENT ================= */}
       {step === "payment" && (
-        <div className="animate-fade-in">
+        <div className="animate-page-fade">
           <button
             type="button"
             onClick={() => setStep("info")}
-            className="mb-6 -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            className="mb-6 -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> {t("plans.change_plan")}
           </button>
 
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             <section className="lg:col-span-7">
-              <h1 className="font-serif text-3xl font-semibold tracking-tight md:text-4xl">{t("plans.pay_title")}</h1>
+              <h1 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">
+                {t("plans.pay_title")}
+              </h1>
 
-              <div role="radiogroup" aria-label={t("plans.pay_title")} className="mt-8 space-y-3">
-                {/* Automatique — prioritaire */}
+              <div role="radiogroup" aria-label={t("plans.pay_title")} className="mt-7 space-y-3">
                 <button
                   type="button"
                   role="radio"
                   aria-checked={method === "auto"}
                   onClick={() => setMethod("auto")}
                   className={cn(
-                    "w-full rounded-2xl border p-5 text-left outline-none transition-colors",
-                    "focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "w-full rounded-2xl border bg-surface-1 p-5 text-left outline-none transition-colors",
                     method === "auto"
-                      ? "border-amber-400 bg-amber-400/[0.06] ring-1 ring-amber-400"
-                      : "border-border hover:border-foreground/30",
+                      ? "border-vip bg-vip-subtle ring-1 ring-vip"
+                      : "border-border hover:border-border-strong"
                   )}
                 >
                   <div className="flex items-start gap-4">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400 text-black">
-                      <Zap className="h-4.5 w-4.5" />
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vip text-vip-foreground">
+                      <Zap className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-semibold">{t("plans.auto_title")}</span>
-                        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">
+                        <span className="rounded-full bg-vip px-2.5 py-0.5 text-[10px] font-bold uppercase text-vip-foreground">
                           {t("plans.recommended")}
                         </span>
                       </div>
@@ -441,23 +607,21 @@ export function Plans() {
                   </div>
                 </button>
 
-                {/* Manuel */}
                 <button
                   type="button"
                   role="radio"
                   aria-checked={method === "manual"}
                   onClick={() => setMethod("manual")}
                   className={cn(
-                    "w-full rounded-2xl border p-5 text-left outline-none transition-colors",
-                    "focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "w-full rounded-2xl border bg-surface-1 p-5 text-left outline-none transition-colors",
                     method === "manual"
-                      ? "border-amber-400 bg-amber-400/[0.06] ring-1 ring-amber-400"
-                      : "border-border hover:border-foreground/30",
+                      ? "border-vip bg-vip-subtle ring-1 ring-vip"
+                      : "border-border hover:border-border-strong"
                   )}
                 >
                   <div className="flex items-start gap-4">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                      <Hand className="h-4.5 w-4.5" />
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
+                      <Hand className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <span className="text-base font-semibold">{t("plans.manual_title")}</span>
@@ -467,49 +631,41 @@ export function Plans() {
                 </button>
               </div>
 
-              {/* Détail : automatique */}
               {method === "auto" && (
-                <div className="mt-8 animate-fade-in">
-                  <ol className="space-y-4">
+                <div className="mt-8 space-y-6 rounded-2xl border border-border bg-surface-1 p-6">
+                  <ol className="space-y-3.5">
                     {(["plans.auto_how_1", "plans.auto_how_2", "plans.auto_how_3"] as const).map((k, i) => (
                       <li key={k} className="flex items-start gap-3.5 text-sm">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border text-xs font-semibold text-muted-foreground">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border text-xs font-semibold tabular-nums text-muted-foreground">
                           {i + 1}
                         </span>
-                        <span className="pt-0.5">{t(k)}</span>
+                        <span className="pt-0.5 text-foreground/90">{t(k)}</span>
                       </li>
                     ))}
                   </ol>
                   <Button
+                    variant="vip"
+                    size="lg"
                     onClick={startAutomatic}
-                    className="mt-8 h-12 w-full rounded-full bg-amber-400 text-base font-semibold text-black hover:bg-amber-300 sm:w-auto sm:px-10"
+                    className="w-full rounded-full sm:w-auto sm:px-10"
                   >
                     {t("plans.continue_to_payment")}
                   </Button>
                 </div>
               )}
 
-              {/* Détail : manuel */}
               {method === "manual" && (
-                <form onSubmit={handleManualSubmit} className="mt-8 animate-fade-in space-y-8">
+                <form onSubmit={handleManualSubmit} className="mt-8 space-y-7">
                   <div>
-                    <div role="tablist" className="inline-flex rounded-full bg-muted p-1 text-sm">
-                      {(["haiti", "abroad"] as const).map((o) => (
-                        <button
-                          key={o}
-                          type="button"
-                          role="tab"
-                          aria-selected={origin === o}
-                          onClick={() => setOrigin(o)}
-                          className={cn(
-                            "rounded-full px-4 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
-                            origin === o ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {o === "haiti" ? t("plans.manual_haiti") : t("plans.manual_abroad")}
-                        </button>
-                      ))}
-                    </div>
+                    <DiscreteTabs
+                      items={[
+                        { id: "haiti", label: t("plans.manual_haiti") },
+                        { id: "abroad", label: t("plans.manual_abroad") },
+                      ]}
+                      value={origin}
+                      onChange={setOrigin}
+                      layoutId="plans-manual-origin"
+                    />
 
                     <ol className="mt-5 space-y-3 text-sm">
                       {(origin === "abroad"
@@ -524,7 +680,7 @@ export function Plans() {
                           ]
                       ).map((txt, i) => (
                         <li key={txt} className="flex items-start gap-3.5">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border text-xs font-semibold text-muted-foreground">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border text-xs font-semibold tabular-nums text-muted-foreground">
                             {i + 1}
                           </span>
                           <span className="pt-0.5">{txt}</span>
@@ -532,36 +688,46 @@ export function Plans() {
                       ))}
                     </ol>
 
-                    <div className="mt-5 rounded-2xl border border-border bg-muted/30 p-4">
+                    <div className="mt-5 rounded-2xl border border-border bg-surface-1 p-4">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-xs text-muted-foreground">{t("plans.account_number")}</div>
-                          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{NATCASH_NUMBER}</div>
+                          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{natcashNumber}</div>
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={copyNumber}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                          className="shrink-0 rounded-full"
                         >
                           {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                           {copied ? t("plans.copied") : t("plans.copy")}
-                        </button>
+                        </Button>
                       </div>
                       <div className="mt-3 border-t border-border pt-3 text-sm">
                         <span className="text-muted-foreground">{t("plans.account_name")} : </span>
-                        <span className="font-medium">{NATCASH_NAME}</span>
+                        <span className="font-medium">{natcashName}</span>
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <h2 className="text-base font-semibold">{t("plans.receipt_title")}</h2>
+                    <h2 className="text-sm font-semibold">{t("plans.receipt_title")}</h2>
                     <label
                       htmlFor="proof-file"
-                      className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-border px-4 py-8 text-center transition-colors focus-within:ring-2 focus-within:ring-amber-400 hover:bg-muted/30"
+                      className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-1 px-4 py-8 text-center transition-colors focus-within:ring-2 focus-within:ring-vip hover:bg-surface-2/60"
                     >
-                      <FileImage className={cn("h-7 w-7", file ? "text-amber-500" : "text-muted-foreground")} />
-                      <span className="mt-3 max-w-[260px] truncate text-sm font-medium">
+                      {previewUrl ? (
+                        <img
+                          src={previewUrl}
+                          alt=""
+                          className="mb-3 h-28 w-auto rounded-xl border border-border object-contain"
+                        />
+                      ) : (
+                        <FileImage className="h-7 w-7 text-muted-foreground" />
+                      )}
+                      <span className="mt-2 max-w-[260px] truncate text-sm font-medium">
                         {file ? file.name : t("plans.choose_file")}
                       </span>
                       <span className="mt-1 text-xs text-muted-foreground">{t("plans.file_hint")}</span>
@@ -577,9 +743,9 @@ export function Plans() {
                   </div>
 
                   {supported && getPushPermission() !== "granted" ? (
-                    <div className="rounded-2xl border border-amber-400/40 bg-amber-400/[0.06] p-4">
+                    <div className="rounded-2xl border border-vip-border bg-vip-subtle p-4">
                       <p className="flex items-start gap-2 text-sm">
-                        <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                        <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-vip" />
                         {t("plans.notif_needed")}
                       </p>
                       {getPushPermission() === "denied" ? (
@@ -601,8 +767,10 @@ export function Plans() {
                   ) : (
                     <Button
                       type="submit"
+                      variant="vip"
+                      size="lg"
                       disabled={isSubmitting || !file}
-                      className="h-12 w-full rounded-full bg-amber-400 text-base font-semibold text-black hover:bg-amber-300 disabled:opacity-40 sm:w-auto sm:px-10"
+                      className="w-full rounded-full sm:w-auto sm:px-10"
                     >
                       {isSubmitting ? (
                         <>
@@ -617,7 +785,7 @@ export function Plans() {
                   <p className="text-sm text-muted-foreground">
                     {t("Vous préférez un autre moyen de paiement ?")}{" "}
                     <a
-                      href="https://T.me/dg_haitiannud"
+                      href={supportContacts.telegramUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="font-medium text-foreground underline underline-offset-4"
@@ -636,19 +804,29 @@ export function Plans() {
         </div>
       )}
 
-      {/* ================= ÉTAPE 3 : CONFIRMATION ================= */}
+      {/* ================= STEP 3: SUCCESS ================= */}
       {step === "success" && (
-        <div className="mx-auto max-w-md animate-scale-in py-16 text-center">
-          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
+        <div className="mx-auto max-w-md py-16 text-center">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-500">
             <ShieldCheck className="h-7 w-7" />
           </div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight">{t("plans.success_title")}</h1>
-          <p className="mt-3 text-muted-foreground">
+          <TransactionStatusBadge
+            state="pending"
+            label={t("plans.receipt_pending_badge", { defaultValue: "Reçu en cours de vérification" })}
+            className="mb-4"
+          />
+          <h1 className="font-display text-3xl font-semibold tracking-tight">{t("plans.success_title")}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             {t("plans.success_desc", { plan: planName(selectedPlan), days: selectedPlan.days })}
           </p>
-          <Button onClick={() => setLocation("/")} variant="outline" className="mt-8 h-11 rounded-full px-8">
-            {t("plans.back_home")}
-          </Button>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Button onClick={() => setLocation("/account")} className="h-11 rounded-full px-7">
+              {t("nav.my_account")}
+            </Button>
+            <Button onClick={() => setLocation("/")} variant="outline" className="h-11 rounded-full px-7">
+              {t("plans.back_home")}
+            </Button>
+          </div>
         </div>
       )}
     </div>

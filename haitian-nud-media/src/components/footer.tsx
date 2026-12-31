@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PwaInstallButton } from "@/components/pwa-install";
+import { useSiteSettings } from "@/lib/site-settings";
+import { useSupportModal } from "@/lib/support-modal-context";
 
 type IconProps = { d: string };
 
-/** Icône monochrome : suit la couleur du texte, donc lisible en thème clair comme sombre. */
 function Glyph({ d }: IconProps) {
   return (
     <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -23,38 +24,40 @@ const PATHS = {
 
 export function Footer() {
   const { t } = useTranslation();
+  const { settings } = useSiteSettings();
+  const { openSupport } = useSupportModal();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const socials = [
-    { label: "TikTok · @www.haitiannud.com", href: "https://tiktok.com/@www.haitiannud.com", d: PATHS.tiktok },
-    { label: "Instagram · @dg_haitian_nud", href: "https://www.instagram.com/dg_haitian_nud?igsh=azNndHRpaTAxdW54", d: PATHS.instagram },
-    { label: "Facebook · HAITIAN NUD", href: "https://www.facebook.com/profile.php?id=61589379306203", d: PATHS.facebook },
-    { label: t("Chaîne WhatsApp"), href: "https://whatsapp.com/channel/0029Vb7HrRy4Y9lh08zVuB3b", d: PATHS.whatsapp },
-    { label: t("Voye zen pa Telegram"), href: "https://t.me/dg_haitiannud", d: PATHS.telegram },
-  ];
+    { label: "TikTok", href: settings.social_tiktok_url, d: PATHS.tiktok },
+    { label: "Instagram", href: settings.social_instagram_url, d: PATHS.instagram },
+    { label: "Facebook", href: settings.social_facebook_url, d: PATHS.facebook },
+    { label: t("Chaîne WhatsApp"), href: settings.social_whatsapp_channel_url, d: PATHS.whatsapp },
+    { label: t("footer.send_zen_telegram"), href: settings.support_telegram_url, d: PATHS.telegram },
+  ].filter((item) => Boolean(item.href));
 
   const linkClass = "text-sm text-muted-foreground transition-colors hover:text-foreground";
-  const headingClass = "mb-4 text-sm font-semibold";
+  const headingClass = "mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground";
 
   return (
-    <footer className="w-full border-t border-border/60 bg-background pb-24 pt-14 md:pb-12">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-5 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+    <footer className="w-full border-t border-border/70 bg-background pb-28 pt-14 md:pb-12">
+      <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-10 px-5 md:grid-cols-[1.6fr_1fr_1fr_1fr] md:px-6">
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <img src={`${basePath}/logo.jpg`} alt="" className="h-9 w-9 rounded-xl object-cover" />
-            <span className="font-serif text-xl font-semibold tracking-tight">{t("HAITIAN NUD")}</span>
+            <img src={`${basePath}/logo.jpg`} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-border" />
+            <span className="font-display text-lg font-bold tracking-tight">HAITIAN NUD</span>
           </Link>
 
           <ul className="mt-6 flex flex-wrap gap-2">
             {socials.map((s) => (
-              <li key={s.href}>
+              <li key={`${s.label}-${s.href}`}>
                 <a
                   href={s.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={s.label}
                   title={s.label}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-1 text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Glyph d={s.d} />
                 </a>
@@ -71,6 +74,8 @@ export function Footer() {
           <h4 className={headingClass}>{t("footer.navigation")}</h4>
           <ul className="space-y-2.5">
             <li><Link href="/" className={linkClass}>{t("common.home")}</Link></li>
+            <li><Link href="/shorts" className={linkClass}>{t("nav.shorts", { defaultValue: "Shorts" })}</Link></li>
+            <li><Link href="/photos" className={linkClass}>{t("nav.photos", { defaultValue: "Photos" })}</Link></li>
             <li><Link href="/search" className={linkClass}>{t("common.search")}</Link></li>
             <li><Link href="/plans" className={linkClass}>{t("nav.become_vip")}</Link></li>
             <li><Link href="/account" className={linkClass}>{t("nav.my_account")}</Link></li>
@@ -80,14 +85,32 @@ export function Footer() {
         <div>
           <h4 className={headingClass}>{t("footer.distribution_channels")}</h4>
           <ul className="space-y-2.5">
-            <li><a href="https://t.me/hatiannud_canal" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.join_group")}</a></li>
-            <li><a href="https://wa.me/50931310227" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_whatsapp")}</a></li>
-            <li><a href="https://T.me/dg_haitiannud" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_telegram")}</a></li>
+            <li>
+              <button
+                type="button"
+                onClick={() => openSupport("assistant")}
+                className={linkClass}
+              >
+                {t("support.help_center", { defaultValue: "Centre d'aide & Assistant" })}
+              </button>
+            </li>
+            {settings.social_telegram_channel_url && (
+              <li><a href={settings.social_telegram_channel_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.join_group")}</a></li>
+            )}
+            {settings.support_whatsapp_url && (
+              <li><a href={settings.support_whatsapp_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_whatsapp")}</a></li>
+            )}
+            {settings.support_telegram_url && (
+              <li><a href={settings.support_telegram_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_telegram")}</a></li>
+            )}
+            {settings.support_email && (
+              <li><a href={`mailto:${settings.support_email}`} className={linkClass}>{settings.support_email}</a></li>
+            )}
           </ul>
         </div>
 
         <div>
-          <h4 className={headingClass}>{t("Légal")}</h4>
+          <h4 className={headingClass}>{t("footer.legal_title", { defaultValue: "Légal" })}</h4>
           <ul className="space-y-2.5">
             <li><Link href="/legal" className={linkClass}>{t("legal.terms")}</Link></li>
             <li><Link href="/legal" className={linkClass}>{t("footer.privacy_policy")}</Link></li>
@@ -96,7 +119,7 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto mt-12 flex w-full max-w-6xl flex-col gap-2 border-t border-border/60 px-5 pt-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto mt-12 flex w-full max-w-[1360px] flex-col gap-2 border-t border-border/70 px-5 pt-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between md:px-6">
         <p>{t("footer.rights_reserved", { year: new Date().getFullYear() })}</p>
         <p>{t("footer.adults_only")}</p>
       </div>

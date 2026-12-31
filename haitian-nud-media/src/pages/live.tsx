@@ -2,13 +2,15 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { buildLoginUrl } from "@/lib/auth-redirect";
+import { useSiteSettings } from "@/lib/site-settings";
 import { Redirect } from "wouter";
 import { supabase } from "@/lib/supabase";
 import MuxPlayer from "@mux/mux-player-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Send, Radio, Users, Volume2, VolumeX, ExternalLink, MessageSquareLock } from "lucide-react";
+import { Send, Radio, Users, Volume2, VolumeX, ExternalLink, MessageSquareLock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +28,8 @@ interface ChatMessage {
 
 export function Live() {
   const { t } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, isLoading: authLoading, appUser } = useAuth();
+  const { settings } = useSiteSettings();
   const [isActive, setIsActive] = useState(false);
   const [playbackId, setPlaybackId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -146,8 +149,16 @@ export function Live() {
     setInputText("");
   };
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[70vh] w-full items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   if (!isSignedIn) {
-    return <Redirect to="/login" />;
+    return <Redirect to={buildLoginUrl("/live")} />;
   }
 
   return (
@@ -160,7 +171,7 @@ export function Live() {
             {t("Rejoins l'équipe et deviens créatrice ou actrice de live sur HAITIAN NUD.")}
           </p>
         </div>
-        <a href="https://T.me/dg_haitiannud" target="_blank" rel="noopener noreferrer" className="w-full shrink-0 sm:w-auto">
+        <a href={settings.support_telegram_url} target="_blank" rel="noopener noreferrer" className="w-full shrink-0 sm:w-auto">
           <Button className="h-11 w-full rounded-full bg-amber-400 px-6 font-semibold text-black hover:bg-amber-300 sm:w-auto">
             {t("Devenir créatrice ou actrice de live")} <ExternalLink className="ml-2 h-4 w-4" />
           </Button>

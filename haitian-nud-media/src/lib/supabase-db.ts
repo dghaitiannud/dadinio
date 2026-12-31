@@ -404,8 +404,10 @@ export async function adminListPhotos(page: number = 1): Promise<Photo[]> {
   return (data || []).map(toPublicPhoto);
 }
 
-export async function adminCreatePhoto(photo: Omit<Photo, 'id' | 'createdAt' | 'views'>) {
-  const { error } = await supabase.from('photos').insert({
+export async function adminCreatePhoto(
+  photo: Omit<Photo, 'id' | 'createdAt' | 'views'> & { catalogId?: string }
+) {
+  const payload: Record<string, unknown> = {
     title: photo.title.substring(0, 255),
     description: photo.description,
     image_url: photo.imageUrl,
@@ -413,8 +415,20 @@ export async function adminCreatePhoto(photo: Omit<Photo, 'id' | 'createdAt' | '
     is_vip: photo.isVip,
     published: photo.published,
     views: 0,
-  });
-  if (error) throw error;
+  };
+  if (photo.catalogId) {
+    payload.catalog_id = photo.catalogId;
+  }
+  const { error } = await supabase.from('photos').insert(payload);
+  if (error) {
+    if (photo.catalogId && String(error.message || '').includes('catalog_id')) {
+      delete payload.catalog_id;
+      const retry = await supabase.from('photos').insert(payload);
+      if (retry.error) throw retry.error;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function adminDeletePhoto(id: string) {
@@ -509,6 +523,52 @@ export async function updateBannerVideo(url: string): Promise<boolean> {
   } catch (err) {
     console.error('Erreur updateBannerVideo:', err);
     throw err;
+  }
+}
+
+export interface SupportContacts {
+  whatsappUrl: string;
+  telegramUrl: string;
+}
+
+const DEFAULT_SUPPORT_CONTACTS: SupportContacts = {
+  whatsappUrl: 'https://wa.me/50931310227',
+  telegramUrl: 'https://t.me/dg_haitiannud',
+};
+
+function sanitizeExternalUrl(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return fallback;
+}
+
+export async function getSupportContacts(): Promise<SupportContacts> {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('id, value')
+      .in('id', ['support_whatsapp_url', 'support_telegram_url']);
+
+    if (error || !Array.isArray(data)) {
+      return DEFAULT_SUPPORT_CONTACTS;
+    }
+
+    const map = new Map<string, string>();
+    for (const row of data) {
+      if (row && typeof row.id === 'string' && typeof row.value === 'string') {
+        map.set(row.id, row.value);
+      }
+    }
+
+    return {
+      whatsappUrl: sanitizeExternalUrl(map.get('support_whatsapp_url'), DEFAULT_SUPPORT_CONTACTS.whatsappUrl),
+      telegramUrl: sanitizeExternalUrl(map.get('support_telegram_url'), DEFAULT_SUPPORT_CONTACTS.telegramUrl),
+    };
+  } catch (err) {
+    console.warn('Failed to fetch support contacts from app_settings:', err);
+    return DEFAULT_SUPPORT_CONTACTS;
   }
 }
 
