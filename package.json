@@ -1,17 +1,15 @@
 {
+  "name": "haitian-nud-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "HAITIAN NUD Media frontend monorepo wrapper (Vite + React + TypeScript)",
   "scripts": {
-    "compress:video": "node scripts/compress-video.js"
-  },
-  "dependencies": {
-    "@mux/mux-player-react": "^3.13.0",
-    "canvas-confetti": "^1.9.4",
-    "express": "^5.2.1",
-    "web-push": "^3.6.7"
-  },
-  "devDependencies": {
-    "@types/canvas-confetti": "^1.9.0",
-    "@types/express": "^5.0.6",
-    "@types/web-push": "^3.6.4",
-    "eruda": "^3.4.3"
+    "install:web": "npm --prefix haitian-nud-media install",
+    "dev": "npm --prefix haitian-nud-media run dev",
+    "build": "npm --prefix haitian-nud-media run build",
+    "preview": "npm --prefix haitian-nud-media run serve",
+    "typecheck": "npm --prefix haitian-nud-media run typecheck",
+    "i18n:check": "npm --prefix haitian-nud-media run i18n:check",
+    "transcode": "npm --prefix haitian-nud-media run transcode --"
   }
 }

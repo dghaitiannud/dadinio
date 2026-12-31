@@ -46,7 +46,7 @@ export function AlertsTab({ token }: {token: string;}) {
           <div className="space-y-2"><Label>{t('common.message')}</Label><Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} /></div>
           <div className="space-y-2"><Label>{t("Lien")}</Label><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="/" /></div>
           <Button onClick={handleSend} disabled={sending} className="w-full">{sending ? t("Envoi...") : t("Envoyer à tous")}</Button>
-          {result && <div className="p-3 rounded-lg bg-primary/10 text-sm text-center">✅ {t("{{sent}} envoyées · {{failed}} expirées · {{total}} au total", { sent: result.sent, failed: result.failed, total: result.total })}</div>}
+          {result && <div className="p-3 rounded-lg bg-primary/10 text-sm text-center">{t("{{sent}} envoyées · {{failed}} expirées · {{total}} au total", { sent: result.sent, failed: result.failed, total: result.total })}</div>}
         </CardContent>
       </Card>
       <Card className="bg-card">
