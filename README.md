@@ -19,11 +19,25 @@ Le répertoire `haitian-nud-media/` constitue la racine applicative configurée 
 │   ├── 02_setup.sql                # Bootstrap complet initial (environnement vierge)
 │   ├── 03_security_hardening.sql   # Politiques RLS et fonctions SECURITY DEFINER
 │   └── 04_storage_hardening.sql    # Durcissement des buckets Supabase Storage
-├── haitian-nud-media/              # Application web Vite (racine Vercel)
+├── admin/                          # Console d'administration autonome (admin.haitiannud.com)
+│   ├── public/                     # Logo, favicon et robots.txt (Disallow: /)
+│   ├── scripts/                    # Vérification i18n (fr, ht, en, es)
+│   ├── src/
+│   │   ├── components/             # AdminShell, TasksPopover, CommandPalette, vues métier, ui
+│   │   ├── lib/                    # DomainGuard (admin.haitiannud.com), Auth, Supabase, SSE, Tasks
+│   │   ├── locales/                # Dictionnaires de traduction (fr, ht, en, es)
+│   │   ├── pages/                  # Login admin, Reset password, DomainBlocked, AccessDenied
+│   │   ├── App.tsx                 # Routeur admin + garde de domaine
+│   │   └── index.css               # Tokens Design System v2 (Obsidian Dark + Editorial Light)
+│   ├── .env.example                # Variables publiques (VITE_SUPABASE_*, VITE_ADMIN_ALLOWED_HOSTS)
+│   ├── package.json                # Dépendances et scripts admin
+│   ├── vercel.json                 # Rewrites SPA + en-têtes noindex / sécurité
+│   └── vite.config.ts              # Configuration Vite + Tailwind v4
+├── haitian-nud-media/              # Application web publique Vite (racine Vercel www.haitiannud.com)
 │   ├── public/                     # Assets statiques, manifest PWA et Service Worker
 │   ├── scripts/                    # Vérification i18n et transcodage HLS/MP4 (FFmpeg)
 │   ├── src/
-│   │   ├── components/             # Composants métier, motion, player, photos, admin, ui
+│   │   ├── components/             # Composants métier, motion, player, photos, ui
 │   │   ├── hooks/                  # Hooks personnalisés
 │   │   ├── lib/                    # Contextes auth/settings/support, Supabase, offline IndexedDB
 │   │   ├── locales/                # Dictionnaires de traduction (fr, ht, en, es)
@@ -38,7 +52,7 @@ Le répertoire `haitian-nud-media/` constitue la racine applicative configurée 
 │   ├── tsconfig.json               # Configuration TypeScript
 │   ├── vercel.json                 # Rewrites SPA et en-têtes de cache Vercel
 │   └── vite.config.ts              # Configuration Vite + Tailwind v4
-└── package.json                    # Scripts racine proxy vers haitian-nud-media/
+└── package.json                    # Scripts racine proxy vers haitian-nud-media/ et admin/
 ```
 
 ## Pile technique
@@ -60,15 +74,18 @@ Le répertoire `haitian-nud-media/` constitue la racine applicative configurée 
 ### Installation et développement local
 
 ```bash
-# 1. Installer les dépendances de l'application web
+# 1. Installer les dépendances de l'application web publique et/ou de l'admin
 npm run install:web
+npm run install:admin
 
 # 2. Copier la configuration d'environnement publique
 cp haitian-nud-media/.env.example haitian-nud-media/.env.local
+cp admin/.env.example admin/.env.local
 # Renseigner VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY
 
 # 3. Démarrer le serveur de développement Vite
-npm run dev
+npm run dev        # Site public (port 5173)
+npm run dev:admin  # Panel admin (port 5174)
 ```
 
 ### Commandes disponibles depuis la racine
@@ -76,11 +93,17 @@ npm run dev
 | Commande | Action |
 | --- | --- |
 | `npm run install:web` | Installe les dépendances dans `haitian-nud-media/` |
-| `npm run dev` | Lance le serveur de développement Vite (`--host 0.0.0.0`) |
-| `npm run typecheck` | Vérifie les types TypeScript (`tsc --noEmit`) |
-| `npm run i18n:check` | Contrôle la parité des clés de traduction (`fr`, `ht`, `en`, `es`) |
+| `npm run install:admin` | Installe les dépendances dans `admin/` |
+| `npm run dev` | Lance le serveur de développement Vite du site public |
+| `npm run dev:admin` | Lance le serveur de développement Vite du panel admin |
+| `npm run typecheck` | Vérifie les types TypeScript de `haitian-nud-media/` |
+| `npm run typecheck:admin` | Vérifie les types TypeScript de `admin/` |
+| `npm run i18n:check` | Contrôle la parité des clés de traduction (`haitian-nud-media/`) |
+| `npm run i18n:check:admin` | Contrôle la parité des clés de traduction (`admin/`) |
 | `npm run build` | Génère le bundle de production dans `haitian-nud-media/dist/public` |
-| `npm run preview` | Prévisualise le build de production en local |
+| `npm run build:admin` | Génère le bundle de production dans `admin/dist/public` |
+| `npm run preview` | Prévisualise le build du site public en local |
+| `npm run preview:admin` | Prévisualise le build du panel admin en local |
 | `npm run transcode -- <video> [sortie]` | Encode une vidéo en MP4 FastStart + HLS multi-débit via FFmpeg |
 
 ## Documentation

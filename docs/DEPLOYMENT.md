@@ -20,6 +20,23 @@ Le projet Vercel **haitiannud** (`www.haitiannud.com`, `haitiannud.com`) est li�
 - **Assets immuables** : `/assets/*` est servi avec `Cache-Control: public, max-age=31536000, immutable`.
 - **Service Worker** : `/sw.js` est servi avec `Cache-Control: no-cache, no-store, must-revalidate` et `Service-Worker-Allowed: /`.
 
+## 1.2 Déploiement Panel Admin sur Vercel (`admin.haitiannud.com`)
+
+Créer un second projet Vercel lié au même dépôt `dghaitiannud/dadinio` et y attacher le sous-domaine `admin.haitiannud.com` :
+
+| Paramètre | Valeur attendue |
+| --- | --- |
+| **Root Directory** | `admin` |
+| **Framework Preset** | `Vite` |
+| **Build Command** | `vite build --config vite.config.ts` (défini dans `admin/vercel.json`) |
+| **Output Directory** | `dist/public` |
+| **Domaine personnalisé** | `admin.haitiannud.com` |
+| **Variables requises** | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ADMIN_ALLOWED_HOSTS=admin.haitiannud.com` |
+
+- `admin/vercel.json` applique automatiquement `X-Robots-Tag: noindex, nofollow, noarchive`, `X-Frame-Options: DENY` et `Referrer-Policy: no-referrer`.
+- Le garde de domaine (`admin/src/lib/domain-guard.ts`) bloque l'interface en production sur tout nom d'hôte différent de `admin.haitiannud.com`.
+- Les routes `/admin` et `/admin-live` sont totalement retirées du site public (`haitian-nud-media/`).
+
 ## 2. Variables d'environnement frontend
 
 Seules les variables préfixées `VITE_` sont exposées au bundle navigateur. Ne jamais placer de clé `service_role`, secret SMTP/Resend, clé privée VAPID ou `INTERNAL_MAIL_SECRET` dans ce dépôt ou dans les variables `VITE_*`.

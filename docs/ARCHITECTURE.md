@@ -81,18 +81,18 @@ Convention de nommage : aucune route ni redirection `/vip` ne doit être ajouté
 - Charge `GET https://api.haitiannud.com/api/public/site-settings` avec cache client et valeurs de repli sûres.
 - Alimente dynamiquement la page `/plans`, le footer (`src/components/footer.tsx`) et le modal `SupportDialog` (WhatsApp, Telegram, email support, réseaux sociaux, bannières).
 
-### 4.5 Console d'administration (`src/pages/admin.tsx`, `src/components/admin/`)
+### 4.5 Console d'administration autonome (`admin/` — `https://admin.haitiannud.com`)
 
-Console responsive organisée par domaines métier :
+La console d'administration a été extraite dans son propre projet Vite autonome à la racine du dépôt (`admin/`), strictement accessible sur `admin.haitiannud.com` (aucune route `/admin` ni `/admin-live` n'est exposée sur `www.haitiannud.com`) :
 
-- `dashboard-tab.tsx` : indicateurs globaux et synthèse d'activité
-- `payments-hub-tab.tsx` / `vip-requests-tab.tsx` : validation/refus des reçus MonCash/NatCash/Tranzak avec motif de refus obligatoire (déclenche l'email transactionnel côté API)
-- `users-tab.tsx` : gestion des membres, VIP payants et invités, rétrogradation VIP avec motif, blocage/déblocage avec motif
-- `content-hub-tab.tsx` / `videos-tab.tsx` / `photos-tab.tsx` / `banner-tab.tsx` / `ads-tab.tsx` : gestion des vidéos, catalogues photos, bannières et publicités
-- `newsletter-hub-tab.tsx` / `alerts-tab.tsx` : campagnes newsletter multilingues et notifications push
-- `site-settings-tab.tsx` : édition à chaud de `site_settings` (`PUT /api/admin/site-settings`)
-- `tickets-tab.tsx` : suivi des demandes support
-- `logs-tab.tsx` / `admin-export.ts` : journal d'audit des actions admin et export CSV/JSON (`GET /api/admin/export`)
+- `AdminShell` (`admin/src/components/layout/admin-shell.tsx`) : barre latérale pliable (`256px` / `72px` rail compact), topbar avec recherche globale `Cmd+K`, centre **Tâches & Activité** en temps réel, sélecteur thème (Obsidian Dark / Editorial Light) et langue (`FR/HT/EN/ES`)
+- `DashboardTab` : accueil éditorial, file d'actions prioritaires (reçus VIP en attente, tickets ouverts, expirations 7j), KPIs tabulaires et activité récente
+- `PaymentsHubTab` / `VipRequestsTab` : validation/refus des reçus MonCash/NatCash avec motif obligatoire + réconciliation Tranzak
+- `UsersTab` : annuaire membres, VIP payants et invités, attribution/rétrogradation VIP, blocage/déblocage avec motif, export CSV/JSON
+- `ContentHubTab` / `VideosTab` / `PhotosTab` / `AdsTab` / `BannerTab` / `LiveStudioTab` : vidéos MP4→HLS SSE, catalogues photos, publicités, bannière d'accueil et Studio Live Mux
+- `NewsletterHubTab` / `TicketsTab` / `AlertsTab` : campagnes newsletter multilingues, boîte de réception tickets et notifications push
+- `SiteSettingsTab` : édition à chaud de `site_settings` par onglets thématiques (`PUT /api/admin/site-settings`)
+- `LogsTab` : journal d'audit admin, logs emails, rétention VIP et exports CSV/JSON (`GET /api/admin/export`)
 
 ### 4.6 PWA et mode hors ligne
 

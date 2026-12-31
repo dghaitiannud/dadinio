@@ -984,13 +984,23 @@ export function Account() {
               {(isAdmin || appUser?.email === LIVE_ADMIN_EMAIL) && (
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium">
                   {isAdmin && (
-                    <Link href="/admin" className="inline-flex items-center gap-1 text-foreground hover:underline">
+                    <a
+                      href="https://admin.haitiannud.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-foreground hover:underline"
+                    >
                       <Shield className="h-3 w-3" /> Admin
-                    </Link>
+                    </a>
                   )}
-                  <Link href="/admin-live" className="inline-flex items-center gap-1 text-live hover:underline">
+                  <a
+                    href="https://admin.haitiannud.com/live"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-live hover:underline"
+                  >
                     <Radio className="h-3 w-3" /> {t("Studio Live")}
-                  </Link>
+                  </a>
                 </div>
               )}
             </div>
@@ -1029,20 +1039,24 @@ export function Account() {
                   </span>
                 )}
                 {isAdmin && (
-                  <Link
-                    href="/admin"
+                  <a
+                    href="https://admin.haitiannud.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-surface-2"
                   >
                     <Shield className="h-3 w-3" /> Admin
-                  </Link>
+                  </a>
                 )}
                 {(isAdmin || appUser?.email === LIVE_ADMIN_EMAIL) && (
-                  <Link
-                    href="/admin-live"
+                  <a
+                    href="https://admin.haitiannud.com/live"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-full border border-live/30 px-2.5 py-0.5 text-[11px] font-medium text-live hover:bg-live/10"
                   >
                     <Radio className="h-3 w-3" /> Live
-                  </Link>
+                  </a>
                 )}
               </div>
             </div>

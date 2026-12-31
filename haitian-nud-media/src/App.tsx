@@ -33,15 +33,12 @@ const TranzakCheckout = lazy(() => import("@/pages/tranzak-checkout").then((m) =
 const PaymentReturn = lazy(() => import("@/pages/tranzak-checkout").then((m) => ({ default: m.PaymentReturn })));
 const PaymentCancel = lazy(() => import("@/pages/tranzak-checkout").then((m) => ({ default: m.PaymentCancel })));
 const Watch = lazy(() => import("@/pages/watch").then((m) => ({ default: m.Watch })));
-const Admin = lazy(() => import("@/pages/admin").then((m) => ({ default: m.Admin })));
 const Live = lazy(() => import("@/pages/live").then((m) => ({ default: m.Live })));
-const AdminLive = lazy(() => import("@/pages/admin-live").then((m) => ({ default: m.AdminLive })));
 const MaintenanceWindow = lazy(() => import("@/components/maintenance-window").then((m) => ({ default: m.MaintenanceWindow })));
 const AnniversaryOverlay = lazy(() => import("@/components/anniversary-overlay").then((m) => ({ default: m.AnniversaryOverlay })));
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === "true";
-const LIVE_ADMIN_ALLOWED_EMAILS = ["liveadmin@gmail.com", "dghaitiannud@gmail.com"];
 const STANDALONE_AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password"];
 
 function isAnniversaryWindow(): boolean {
@@ -170,19 +167,9 @@ function AppRoutes() {
                 <Account />
               </RequireAuth>
             </Route>
-            <Route path="/admin">
-              <RequireAuth requireAdmin>
-                <Admin />
-              </RequireAuth>
-            </Route>
             <Route path="/live">
               <RequireAuth>
                 <Live />
-              </RequireAuth>
-            </Route>
-            <Route path="/admin-live">
-              <RequireAuth requireAdmin allowedEmails={LIVE_ADMIN_ALLOWED_EMAILS}>
-                <AdminLive />
               </RequireAuth>
             </Route>
             <Route path="/legal" component={Legal} />
