@@ -39,12 +39,9 @@ import {
 import { DiscreteTabs, MOTION_SPRINGS } from "@/components/motion/primitives";
 import { cn } from "@/lib/utils";
 
-const API_BASE = "https://api.haitiannud.com";
-
 function resolveProxiedImage(rawUrl: string): string {
   if (!rawUrl) return "";
-  if (rawUrl.startsWith("/") || rawUrl.includes("/api/proxy/image")) return rawUrl;
-  return `${API_BASE}/api/proxy/image?url=${encodeURIComponent(rawUrl)}`;
+  return rawUrl;
 }
 
 interface PhotoCatalogViewerProps {
