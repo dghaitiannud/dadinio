@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import confetti from "canvas-confetti";
 import { Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
@@ -28,11 +27,13 @@ export function AnniversaryOverlay() {
         typeof window !== "undefined" &&
         window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       if (!prefersReduced) {
-        confetti({
-          particleCount: 36,
-          spread: 60,
-          origin: { y: 0.15 },
-          colors: ["#F5C451", "#FDE047", "#FAFAFA"],
+        void import("canvas-confetti").then(({ default: confetti }) => {
+          confetti({
+            particleCount: 36,
+            spread: 60,
+            origin: { y: 0.15 },
+            colors: ["#F5C451", "#FDE047", "#FAFAFA"],
+          });
         });
       }
     }

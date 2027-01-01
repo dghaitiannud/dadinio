@@ -33,7 +33,7 @@ export function Footer() {
     { label: "Instagram", href: settings.social_instagram_url, d: PATHS.instagram },
     { label: "Facebook", href: settings.social_facebook_url, d: PATHS.facebook },
     { label: t("Chaîne WhatsApp"), href: settings.social_whatsapp_channel_url, d: PATHS.whatsapp },
-    { label: t("footer.send_zen_telegram"), href: settings.support_telegram_url, d: PATHS.telegram },
+    { label: t("footer.join_group"), href: settings.social_telegram_channel_url, d: PATHS.telegram },
   ].filter((item) => Boolean(item.href));
 
   const linkClass = "text-sm text-muted-foreground transition-colors hover:text-foreground";
@@ -44,7 +44,15 @@ export function Footer() {
       <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-10 px-5 md:grid-cols-[1.6fr_1fr_1fr_1fr] md:px-6">
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <img src={`${basePath}/logo.jpg`} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-border" />
+            <img
+              src={`${basePath}/logo.jpg`}
+              alt=""
+              width={36}
+              height={36}
+              loading="lazy"
+              decoding="async"
+              className="h-9 w-9 rounded-xl object-cover ring-1 ring-border"
+            />
             <span className="font-display text-lg font-bold tracking-tight">HAITIAN NUD</span>
           </Link>
 
@@ -76,7 +84,7 @@ export function Footer() {
             <li><Link href="/" className={linkClass}>{t("common.home")}</Link></li>
             <li><Link href="/shorts" className={linkClass}>{t("nav.shorts", { defaultValue: "Shorts" })}</Link></li>
             <li><Link href="/photos" className={linkClass}>{t("nav.photos", { defaultValue: "Photos" })}</Link></li>
-            <li><Link href="/search" className={linkClass}>{t("common.search")}</Link></li>
+            <li><Link href="/live" className={linkClass}>{t("common.live")}</Link></li>
             <li><Link href="/plans" className={linkClass}>{t("nav.become_vip")}</Link></li>
             <li><Link href="/account" className={linkClass}>{t("nav.my_account")}</Link></li>
           </ul>
@@ -94,9 +102,6 @@ export function Footer() {
                 {t("support.help_center", { defaultValue: "Centre d'aide & Assistant" })}
               </button>
             </li>
-            {settings.social_telegram_channel_url && (
-              <li><a href={settings.social_telegram_channel_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.join_group")}</a></li>
-            )}
             {settings.support_whatsapp_url && (
               <li><a href={settings.support_whatsapp_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_whatsapp")}</a></li>
             )}
@@ -112,9 +117,9 @@ export function Footer() {
         <div>
           <h4 className={headingClass}>{t("footer.legal_title", { defaultValue: "Légal" })}</h4>
           <ul className="space-y-2.5">
-            <li><Link href="/legal" className={linkClass}>{t("legal.terms")}</Link></li>
-            <li><Link href="/legal" className={linkClass}>{t("footer.privacy_policy")}</Link></li>
-            <li><Link href="/legal" className={linkClass}>{t("footer.legal_notice")}</Link></li>
+            <li><Link href="/legal#terms" className={linkClass}>{t("legal.terms")}</Link></li>
+            <li><Link href="/legal#privacy" className={linkClass}>{t("footer.privacy_policy")}</Link></li>
+            <li><Link href="/legal#notice" className={linkClass}>{t("footer.legal_notice")}</Link></li>
           </ul>
         </div>
       </div>

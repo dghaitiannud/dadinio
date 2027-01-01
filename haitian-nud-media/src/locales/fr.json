@@ -993,5 +993,13 @@
   "shorts.page_subtitle": "Un flux vertical rapide en 9:16 pour découvrir les extraits exclusifs et les créateurs en quelques secondes.",
   "shorts.notify_me": "Activer les alertes de lancement",
   "shorts.empty_title": "Le flux Shorts arrive très prochainement",
-  "shorts.empty_desc": "Notre équipe prépare la nouvelle expérience vidéo verticale plein écran. En attendant, explorez nos vidéos complètes et les nouveaux catalogues photos."
+  "shorts.empty_desc": "Notre équipe prépare la nouvelle expérience vidéo verticale plein écran. En attendant, explorez nos vidéos complètes et les nouveaux catalogues photos.",
+  "home.show_less": "Afficher moins",
+  "home.show_all_videos": "Voir toutes les vidéos ({{count}})",
+  "watch.up_next": "À suivre",
+  "watch.sort_newest": "Plus récents",
+  "watch.sort_oldest": "Plus anciens",
+  "watch.load_more_comments": "Afficher plus de commentaires ({{count}})",
+  "watch.comments_empty_hint": "Partagez votre avis avec la communauté.",
+  "watch.show_more": "Afficher plus"
 }

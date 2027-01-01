@@ -1,19 +1,45 @@
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useSiteSettings, getLocalizedAnnouncement } from "@/lib/site-settings";
+import { useSupportModal } from "@/lib/support-modal-context";
 import { Header } from "./header";
 import { Footer } from "./footer";
 import { BottomNav } from "./bottom-nav";
 import { AgeGate } from "./age-gate";
-import { SupportDialog } from "./support-dialog";
-import { GlobalCommandSearch } from "./global-command-search";
 import { ArrowUpRight, X } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
+// Lazy-load heavy interactive overlays only when actually opened
+const SupportDialog = lazy(() =>
+  import("./support-dialog").then((m) => ({ default: m.SupportDialog }))
+);
+const GlobalCommandSearch = lazy(() =>
+  import("./global-command-search").then((m) => ({ default: m.GlobalCommandSearch }))
+);
+
 interface LayoutProps {
   children: ReactNode;
+}
+
+function LazySupportMount() {
+  const { open } = useSupportModal();
+  const [hasOpened, setHasOpened] = useState(false);
+
+  useEffect(() => {
+    if (open && !hasOpened) {
+      setHasOpened(true);
+    }
+  }, [open, hasOpened]);
+
+  if (!open && !hasOpened) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <SupportDialog />
+    </Suspense>
+  );
 }
 
 function GlobalAnnouncementBanner() {
@@ -143,11 +169,38 @@ function DeviceLimitOverlay() {
 }
 
 /**
- * Main App Shell (Header + Main + Footer + Liquid Glass BottomNav + Global SupportDialog + Cmd+K Search).
- * FloatingSupport and the loud Push Warning Banner have been removed per UI/UX redesign v2.
+ * Main App Shell (Header + Main + Footer + Liquid Glass BottomNav + on-demand SupportDialog & Cmd+K Search).
  */
 export function Layout({ children }: LayoutProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchEverOpened, setSearchEverOpened] = useState(false);
+  const [initialSearchQuery, setInitialSearchQuery] = useState("");
+
+  const openSearch = (query = "") => {
+    setInitialSearchQuery(query);
+    setSearchEverOpened(true);
+    setSearchOpen(true);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchEverOpened(true);
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    const onCustomOpen = (e: Event) => {
+      const detail = (e as CustomEvent<{ query?: string }>).detail;
+      openSearch(detail?.query || "");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("hnm:open-search", onCustomOpen);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("hnm:open-search", onCustomOpen);
+    };
+  }, []);
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
@@ -155,15 +208,23 @@ export function Layout({ children }: LayoutProps) {
       <DeviceLimitOverlay />
       <AgeGate />
 
-      <Header onOpenSearch={() => setSearchOpen(true)} />
+      <Header onOpenSearch={() => openSearch("")} />
 
       <main className="relative w-full flex-1">{children}</main>
 
       <Footer />
       <BottomNav />
 
-      <SupportDialog />
-      <GlobalCommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
+      <LazySupportMount />
+      {(searchOpen || searchEverOpened) && (
+        <Suspense fallback={null}>
+          <GlobalCommandSearch
+            open={searchOpen}
+            onOpenChange={setSearchOpen}
+            initialQuery={initialSearchQuery}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -177,7 +238,7 @@ export function AuthLayout({ children }: LayoutProps) {
     <div className="min-h-[100dvh] w-full bg-background text-foreground">
       <AgeGate />
       <main className="w-full">{children}</main>
-      <SupportDialog />
+      <LazySupportMount />
     </div>
   );
 }

@@ -16,33 +16,68 @@ import i18n from "./i18n";
 
 import { Layout, AuthLayout } from "@/components/layout";
 import { Home } from "@/pages/home";
-import { Search } from "@/pages/search";
-import { Plans } from "@/pages/plans";
-import { Account } from "@/pages/account";
-import { Legal } from "@/pages/legal";
-import { LoginPage } from "@/pages/login";
-import { ForgotPasswordPage } from "@/pages/forgot-password";
-import { ResetPasswordPage } from "@/pages/reset-password";
-import { DownloadsPage } from "@/pages/downloads";
-import { VipCatalog } from "@/pages/vip-catalog";
-import { PhotosPage, PhotoCatalogDetailPage } from "@/pages/photos";
-import { ShortsPage } from "@/pages/shorts";
-import { TranzakCheckout, PaymentReturn, PaymentCancel } from "@/pages/tranzak-checkout";
-import { AnniversaryOverlay } from "@/components/anniversary-overlay";
-import { MaintenanceWindow } from "@/components/maintenance-window";
 
+// Code-split all secondary routes for minimal initial JS payload
+const Plans = lazy(() => import("@/pages/plans").then((m) => ({ default: m.Plans })));
+const Account = lazy(() => import("@/pages/account").then((m) => ({ default: m.Account })));
+const Legal = lazy(() => import("@/pages/legal").then((m) => ({ default: m.Legal })));
+const LoginPage = lazy(() => import("@/pages/login").then((m) => ({ default: m.LoginPage })));
+const ForgotPasswordPage = lazy(() => import("@/pages/forgot-password").then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import("@/pages/reset-password").then((m) => ({ default: m.ResetPasswordPage })));
+const DownloadsPage = lazy(() => import("@/pages/downloads").then((m) => ({ default: m.DownloadsPage })));
+const VipCatalog = lazy(() => import("@/pages/vip-catalog").then((m) => ({ default: m.VipCatalog })));
+const PhotosPage = lazy(() => import("@/pages/photos").then((m) => ({ default: m.PhotosPage })));
+const PhotoCatalogDetailPage = lazy(() => import("@/pages/photos").then((m) => ({ default: m.PhotoCatalogDetailPage })));
+const ShortsPage = lazy(() => import("@/pages/shorts").then((m) => ({ default: m.ShortsPage })));
+const TranzakCheckout = lazy(() => import("@/pages/tranzak-checkout").then((m) => ({ default: m.TranzakCheckout })));
+const PaymentReturn = lazy(() => import("@/pages/tranzak-checkout").then((m) => ({ default: m.PaymentReturn })));
+const PaymentCancel = lazy(() => import("@/pages/tranzak-checkout").then((m) => ({ default: m.PaymentCancel })));
 const Watch = lazy(() => import("@/pages/watch").then((m) => ({ default: m.Watch })));
 const Live = lazy(() => import("@/pages/live").then((m) => ({ default: m.Live })));
+
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === "true";
 const STANDALONE_AUTH_ROUTES = ["/login", "/forgot-password", "/reset-password"];
 
+function isAnniversaryWindow(): boolean {
+  const now = new Date();
+  return now.getMonth() === 7 && now.getDate() >= 1 && now.getDate() <= 7;
+}
+
+function PageFallback() {
+  return (
+    <div className="flex h-[70vh] w-full items-center justify-center">
+      <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+/**
+ * Legacy /search URL compatibility: redirects to Home and opens the unified
+ * instant search modal prefilled with any ?q= query parameter.
+ */
+function SearchRedirect() {
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q") || "";
+    setLocation("/", { replace: true });
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent("hnm:open-search", { detail: { query: q } }));
+    });
+  }, [setLocation]);
+
+  return null;
+}
+
 function ScrollToTop() {
   const [location] = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash) {
+      window.scrollTo(0, 0);
+    }
   }, [location]);
 
   return null;
@@ -94,11 +129,13 @@ function AppRoutes() {
     return (
       <AuthLayout>
         <div key={location} className="animate-page-fade">
-          <Switch>
-            <Route path="/login" component={LoginPage} />
-            <Route path="/forgot-password" component={ForgotPasswordPage} />
-            <Route path="/reset-password" component={ResetPasswordPage} />
-          </Switch>
+          <Suspense fallback={<PageFallback />}>
+            <Switch>
+              <Route path="/login" component={LoginPage} />
+              <Route path="/forgot-password" component={ForgotPasswordPage} />
+              <Route path="/reset-password" component={ResetPasswordPage} />
+            </Switch>
+          </Suspense>
         </div>
       </AuthLayout>
     );
@@ -107,13 +144,7 @@ function AppRoutes() {
   return (
     <Layout>
       <div key={location} className="animate-page-fade">
-        <Suspense
-          fallback={
-            <div className="flex h-[75vh] w-full items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
-            </div>
-          }
-        >
+        <Suspense fallback={<PageFallback />}>
           <Switch>
             <Route path="/" component={Home} />
             <Route path="/shorts" component={ShortsPage} />
@@ -121,7 +152,7 @@ function AppRoutes() {
             <Route path="/photos/:slug" component={PhotoCatalogDetailPage} />
             <Route path="/vip-catalog" component={VipCatalog} />
             <Route path="/watch/:id" component={Watch} />
-            <Route path="/search" component={Search} />
+            <Route path="/search" component={SearchRedirect} />
             <Route path="/plans" component={Plans} />
             <Route path="/tranzak-checkout">
               <RequireAuth>
@@ -172,10 +203,20 @@ function AppRoutes() {
 }
 
 function App() {
+  const showAnniversary = !isMaintenanceMode && isAnniversaryWindow();
+
   useEffect(() => {
     (window as any).t = (key: string, options?: any) => i18n.t(key, options);
-    initIpLocation();
-    dismissPreloader();
+    requestAnimationFrame(dismissPreloader);
+
+    // Defer non-critical IP locale detection until browser is idle
+    const win = window as any;
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(() => initIpLocation(), { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(initIpLocation, 1200);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (
@@ -189,9 +230,19 @@ function App() {
                   <QueryClientProvider client={queryClient}>
                     <ScrollToTop />
 
-                    {!isMaintenanceMode && <AnniversaryOverlay />}
+                    {showAnniversary && (
+                      <Suspense fallback={null}>
+                        <AnniversaryOverlay />
+                      </Suspense>
+                    )}
 
-                    {isMaintenanceMode ? <MaintenanceWindow /> : <AppRoutes />}
+                    {isMaintenanceMode ? (
+                      <Suspense fallback={<PageFallback />}>
+                        <MaintenanceWindow />
+                      </Suspense>
+                    ) : (
+                      <AppRoutes />
+                    )}
                   </QueryClientProvider>
                 </SupportModalProvider>
               </SiteSettingsProvider>

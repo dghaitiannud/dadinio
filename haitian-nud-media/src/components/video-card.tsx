@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
 interface VideoCardProps {
   video: Video;
   className?: string;
+  priority?: boolean;
 }
 
-export function VideoCard({ video, className = "" }: VideoCardProps) {
+export function VideoCard({ video, className = "", priority = false }: VideoCardProps) {
   const dateLocale = useDateLocale();
   const { t, i18n } = useTranslation();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
@@ -31,7 +32,9 @@ export function VideoCard({ video, className = "" }: VideoCardProps) {
         <img
           src={video.thumbnailUrl || `${basePath}/logo.jpg`}
           alt=""
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
 

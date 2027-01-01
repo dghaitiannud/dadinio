@@ -95,6 +95,7 @@ export function PhotoCatalogCard({
             src={coverUrl}
             alt={catalog.personName}
             loading="lazy"
+            decoding="async"
             className={cn(
               "h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]",
               locked && "scale-110 select-none blur-xl"

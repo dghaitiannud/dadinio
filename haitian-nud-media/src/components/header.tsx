@@ -5,7 +5,6 @@ import {
   Search,
   HelpCircle,
   LogOut,
-  User,
   Crown,
   Bookmark,
   Download,
@@ -25,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThemeToggleButton } from "@/components/motion/primitives";
-import { PwaInstallButton } from "@/components/pwa-install";
 import { cn } from "@/lib/utils";
 
 const LANGUAGES = [
@@ -39,7 +37,7 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
   const { t, i18n } = useTranslation();
   const { isSignedIn, isVip, isAdmin, appUser, signOut } = useAuth();
   const { openSupport } = useSupportModal();
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const [popoverOpen, setPopoverOpen] = useState(false);
 
   const basePath = import.meta.env.BASE_URL.replace(/\/$/g, "");
@@ -67,6 +65,14 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
     }
   };
 
+  const triggerSearch = () => {
+    if (onOpenSearch) {
+      onOpenSearch();
+    } else {
+      window.dispatchEvent(new CustomEvent("hnm:open-search"));
+    }
+  };
+
   const navItems = [
     { href: "/", label: t("common.home"), match: (loc: string) => loc === "/" },
     { href: "/shorts", label: t("nav.shorts", { defaultValue: "Shorts" }), match: (loc: string) => loc.startsWith("/shorts") },
@@ -91,6 +97,8 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
             <img
               src={`${basePath}/logo.jpg`}
               alt="HAITIAN NUD"
+              width={32}
+              height={32}
               className="h-8 w-8 rounded-lg object-cover ring-1 ring-border"
             />
             <span className="font-display text-base font-bold tracking-tight text-foreground sm:text-lg">
@@ -126,12 +134,12 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
           </nav>
         </div>
 
-        {/* Right: Search, Support, VIP CTA, Account Popover */}
+        {/* Right: Unified Search, Support, VIP CTA, Account Popover */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           {/* Desktop Cmd+K Search Trigger */}
           <button
             type="button"
-            onClick={() => (onOpenSearch ? onOpenSearch() : setLocation("/search"))}
+            onClick={triggerSearch}
             aria-label={t("common.search")}
             className="hidden h-9 w-56 items-center justify-between rounded-full border border-border bg-surface-1 px-3.5 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
           >
@@ -147,14 +155,14 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
           {/* Mobile & Tablet Search icon */}
           <button
             type="button"
-            onClick={() => (onOpenSearch ? onOpenSearch() : setLocation("/search"))}
+            onClick={triggerSearch}
             aria-label={t("common.search")}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
           >
             <Search className="h-5 w-5" />
           </button>
 
-          {/* Support / Help Center Trigger (replaces floating chatbot) */}
+          {/* Support / Help Center Trigger (single header entry point) */}
           <button
             type="button"
             onClick={() => openSupport("assistant")}
@@ -164,10 +172,6 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
           >
             <HelpCircle className="h-5 w-5" />
           </button>
-
-          <div className="hidden xl:block">
-            <PwaInstallButton />
-          </div>
 
           {/* Discreet VIP CTA when not VIP (direct access without cluttering Bottom Nav) */}
           {!isVip && (
@@ -180,7 +184,7 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
             </Link>
           )}
 
-          {/* Signed-in Account Popover (YouTube-inspired Desktop + Quick Mobile Menu) */}
+          {/* Signed-in Account Popover */}
           {isSignedIn ? (
             <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
               <PopoverTrigger asChild>
@@ -369,27 +373,8 @@ export function Header({ onOpenSearch }: { onOpenSearch?: () => void }) {
                   </div>
                 </div>
 
-                {/* Group 4: Support & Sign Out */}
+                {/* Group 4: Sign Out */}
                 <div className="py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPopoverOpen(false);
-                      openSupport("assistant");
-                    }}
-                    className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface-2"
-                  >
-                    <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                    <span>{t("support.help_center", { defaultValue: "Centre d'aide & Assistant" })}</span>
-                  </button>
-                  <Link
-                    href="/account"
-                    onClick={() => setPopoverOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-2"
-                  >
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <span>{t("account.settings")}</span>
-                  </Link>
                   <button
                     type="button"
                     onClick={handleLogout}

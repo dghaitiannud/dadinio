@@ -29,8 +29,8 @@ Définie dans `haitian-nud-media/src/App.tsx`.
 | `/photos` | `PhotosPage` | Public | Grille des catalogues photos groupés par créateur/modèle |
 | `/photos/:slug` | `PhotoCatalogDetailPage` | Public | Visionneuse de catalogue (Deck tactile 3D sur mobile, Studio + filmstrip sur desktop) |
 | `/vip-catalog` | `VipCatalog` | Public (filtré VIP) | Catalogue dédié aux contenus VIP |
-| `/watch/:id` | `Watch` | Public (gating VIP) | Lecteur vidéo hybride HLS/MP4, tiroir paramètres en portail, commentaires, recommandations |
-| `/search` | `Search` | Public | Recherche plein texte et filtrage |
+| `/watch/:id` | `Watch` | Public (gating VIP) | Lecteur vidéo hybride HLS/MP4, tiroir paramètres en portail, commentaires, vidéos similaires (« À suivre ») |
+| `/search` | `SearchRedirect` | Public | Redirection de compatibilité vers `/` avec ouverture automatique de la recherche instantanée unifiée (`Cmd/Ctrl + K`) |
 | `/plans` | `Plans` | Public | Offres VIP (Découverte 7j, Mensuel, Trimestriel, Annuel) et tunnel MonCash/NatCash/Tranzak |
 | `/tranzak-checkout` | `TranzakCheckout` | Authentifié | Initialisation et suivi de paiement Tranzak |
 | `/payment/return` | `PaymentReturn` | Public | Page de retour après paiement en ligne |

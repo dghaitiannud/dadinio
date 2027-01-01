@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Search, Images } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import {
   fetchPhotoCatalogDetail,
   fetchPhotoCatalogs,
-  type CatalogPhotoItem,
-  type PhotoCatalogSummary,
 } from "@/lib/cloud-library";
 import { PhotoCatalogCard } from "@/components/photos/photo-catalog-card";
 import { PhotoCatalogViewer } from "@/components/photos/photo-catalog-viewer";
@@ -19,30 +18,16 @@ type CatalogFilter = "all" | "popular" | "vip" | "favorites";
 export function PhotosPage() {
   const { t } = useTranslation();
   const { isSignedIn, isVip, session } = useAuth();
-  const [catalogs, setCatalogs] = useState<PhotoCatalogSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
 
   const isUserVip = isSignedIn && isVip;
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    fetchPhotoCatalogs({ token: session?.access_token, isUserVip })
-      .then((list) => {
-        if (active) setCatalogs(list);
-      })
-      .catch(() => {
-        if (active) setCatalogs([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.access_token, isUserVip]);
+  const { data: catalogs = [], isLoading: loading } = useQuery({
+    queryKey: ["photo-catalogs", isUserVip, Boolean(session?.access_token)],
+    queryFn: () => fetchPhotoCatalogs({ token: session?.access_token, isUserVip }),
+    staleTime: 3 * 60 * 1000,
+  });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -55,7 +40,9 @@ export function PhotosPage() {
       return true;
     });
     if (filter === "popular") {
-      list = [...list].sort((a, b) => b.totalViews + b.totalLikes * 5 - (a.totalViews + a.totalLikes * 5));
+      list = [...list].sort(
+        (a, b) => b.totalViews + b.totalLikes * 5 - (a.totalViews + a.totalLikes * 5)
+      );
     }
     return list;
   }, [catalogs, filter, query]);
@@ -72,7 +59,8 @@ export function PhotosPage() {
           </h1>
           <p className="mt-2 max-w-lg text-sm text-muted-foreground">
             {t("photos.page_subtitle", {
-              defaultValue: "Choisissez un catalogue pour feuilleter l'intégralité des photos sous forme de cartes interactives.",
+              defaultValue:
+                "Choisissez un catalogue pour feuilleter l'intégralité des photos sous forme de cartes interactives.",
             })}
           </p>
         </div>
@@ -131,41 +119,28 @@ export function PhotosPage() {
 export function PhotoCatalogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { isSignedIn, isVip, session } = useAuth();
-  const [catalog, setCatalog] = useState<PhotoCatalogSummary | null>(null);
-  const [photos, setPhotos] = useState<CatalogPhotoItem[]>([]);
-  const [otherCatalogs, setOtherCatalogs] = useState<PhotoCatalogSummary[]>([]);
-  const [loading, setLoading] = useState(true);
 
   const isUserVip = isSignedIn && isVip;
 
-  useEffect(() => {
-    if (!slug) return;
-    let active = true;
-    setLoading(true);
-    Promise.all([
-      fetchPhotoCatalogDetail(slug, { token: session?.access_token, isUserVip }),
-      fetchPhotoCatalogs({ token: session?.access_token, isUserVip }),
-    ])
-      .then(([detail, all]) => {
-        if (!active) return;
-        if (detail) {
-          setCatalog(detail.catalog);
-          setPhotos(detail.photos);
-        } else {
-          setCatalog(null);
-          setPhotos([]);
-        }
-        setOtherCatalogs(all.filter((c) => c.slug !== slug));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [slug, session?.access_token, isUserVip]);
+  const { data: detail = null, isLoading: loadingDetail } = useQuery({
+    queryKey: ["photo-catalog-detail", slug, isUserVip, Boolean(session?.access_token)],
+    enabled: Boolean(slug),
+    staleTime: 3 * 60 * 1000,
+    queryFn: () => fetchPhotoCatalogDetail(slug!, { token: session?.access_token, isUserVip }),
+  });
 
-  if (loading) {
+  const { data: allCatalogs = [] } = useQuery({
+    queryKey: ["photo-catalogs", isUserVip, Boolean(session?.access_token)],
+    queryFn: () => fetchPhotoCatalogs({ token: session?.access_token, isUserVip }),
+    staleTime: 3 * 60 * 1000,
+  });
+
+  const otherCatalogs = useMemo(
+    () => allCatalogs.filter((c) => c.slug !== slug),
+    [allCatalogs, slug]
+  );
+
+  if (loadingDetail) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-[1360px] items-center justify-center px-6 py-12">
         <Skeleton className="aspect-[3/4] w-full max-w-[360px] rounded-3xl" />
@@ -173,14 +148,14 @@ export function PhotoCatalogDetailPage() {
     );
   }
 
-  if (!catalog) {
+  if (!detail?.catalog) {
     return <PhotosPage />;
   }
 
   return (
     <PhotoCatalogViewer
-      catalog={catalog}
-      initialPhotos={photos}
+      catalog={detail.catalog}
+      initialPhotos={detail.photos}
       otherCatalogs={otherCatalogs}
     />
   );
