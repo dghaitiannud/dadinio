@@ -176,6 +176,7 @@ export function Home() {
             </div>
           </div>
 
+
           <div className={videoGrid}>
             {isLoadingVideos ? (
               <VideoGridSkeleton count={8} />
@@ -217,7 +218,7 @@ export function Home() {
 
         {/* 2. Horizontal Shorts Shelf */}
         <div className="[content-visibility:auto] [contain-intrinsic-size:0_380px]">
-          <ShortsShelf videos={allVideos} />
+          <ShortsShelf />
         </div>
 
         {/* 3. Curated Photo Catalogs Preview (Full catalog browsing lives on /photos) */}

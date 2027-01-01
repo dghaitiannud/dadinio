@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Film, Image as ImageIcon, LayoutTemplate, Megaphone } from "lucide-react";
+import { Clapperboard, Film, Image as ImageIcon, LayoutTemplate, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { AdsTab } from "./ads-tab";
 import { BannerTab } from "./banner-tab";
 import { PhotosTab } from "./photos-tab";
 import { VideosTab } from "./videos-tab";
+import { ShortsTab } from "./shorts-tab";
 
-type ContentView = "videos" | "photos" | "ads" | "banner";
+type ContentView = "videos" | "shorts" | "photos" | "ads" | "banner";
 
 export function ContentHubTab({
   token,
@@ -19,11 +20,11 @@ export function ContentHubTab({
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<ContentView>(
-    (["videos", "photos", "ads", "banner"].includes(initialSubTab) ? initialSubTab : "videos") as ContentView
+    (["videos", "shorts", "photos", "ads", "banner"].includes(initialSubTab) ? initialSubTab : "videos") as ContentView
   );
 
   useEffect(() => {
-    if (["videos", "photos", "ads", "banner"].includes(initialSubTab)) {
+    if (["videos", "shorts", "photos", "ads", "banner"].includes(initialSubTab)) {
       setView(initialSubTab as ContentView);
     }
   }, [initialSubTab]);
@@ -43,6 +44,7 @@ export function ContentHubTab({
         onChange={setView}
         items={[
           { id: "videos", label: t("Vidéos"), icon: <Film className="h-4 w-4" /> },
+          { id: "shorts", label: t("Shorts"), icon: <Clapperboard className="h-4 w-4" /> },
           { id: "photos", label: t("Photos"), icon: <ImageIcon className="h-4 w-4" /> },
           { id: "ads", label: t("Pubs"), icon: <Megaphone className="h-4 w-4" /> },
           { id: "banner", label: t("Bannière"), icon: <LayoutTemplate className="h-4 w-4" /> },
@@ -50,7 +52,8 @@ export function ContentHubTab({
       />
 
       {view === "videos" && <VideosTab token={token} />}
-      {view === "photos" && <PhotosTab />}
+      {view === "shorts" && <ShortsTab token={token} />}
+      {view === "photos" && <PhotosTab token={token} />}
       {view === "ads" && <AdsTab token={token} />}
       {view === "banner" && <BannerTab />}
     </div>
