@@ -238,7 +238,7 @@ export function Home() {
             </section>
 
             {/* 2. Horizontal Shorts Shelf (replaces former Pass VIP Exclusif banner) */}
-            <ShortsShelf videos={allVideos} />
+            <ShortsShelf />
 
             {/* 3. Most Viewed Videos */}
             {(isLoadingVideos || mostViewedVideos.length > 4) && (
