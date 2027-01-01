@@ -5,11 +5,17 @@
   "description": "HAITIAN NUD Media frontend monorepo wrapper (Vite + React + TypeScript)",
   "scripts": {
     "install:web": "npm --prefix haitian-nud-media install",
+    "install:admin": "npm --prefix admin install",
     "dev": "npm --prefix haitian-nud-media run dev",
+    "dev:admin": "npm --prefix admin run dev",
     "build": "npm --prefix haitian-nud-media run build",
+    "build:admin": "npm --prefix admin run build",
     "preview": "npm --prefix haitian-nud-media run serve",
+    "preview:admin": "npm --prefix admin run serve",
     "typecheck": "npm --prefix haitian-nud-media run typecheck",
+    "typecheck:admin": "npm --prefix admin run typecheck",
     "i18n:check": "npm --prefix haitian-nud-media run i18n:check",
+    "i18n:check:admin": "npm --prefix admin run i18n:check",
     "transcode": "npm --prefix haitian-nud-media run transcode --"
   }
 }

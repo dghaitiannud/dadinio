@@ -174,7 +174,7 @@ export function Home() {
                 </button>
               ))}
             </div>
-          </div>
+
 
           <div className={videoGrid}>
             {isLoadingVideos ? (

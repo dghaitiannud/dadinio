@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Admin — HAITIAN NUD</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="description" content="Console d'administration HAITIAN NUD — accès restreint à admin.haitiannud.com." />
+    <meta name="theme-color" content="#09090B" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/jpeg" href="/logo.jpg" />
+    <link rel="apple-touch-icon" href="/logo.jpg" />
+
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("hnm-admin-theme");
+          var isLight = saved === "light";
+          var root = document.documentElement;
+          root.classList.toggle("dark", !isLight);
+          root.style.colorScheme = isLight ? "light" : "dark";
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", isLight ? "#FAFAFA" : "#09090B");
+        } catch (e) {}
+      })();
+    </script>
+
+    <style>
+      #admin-preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #09090b;
+        transition: opacity 0.25s ease-out, visibility 0.25s ease-out;
+      }
+
+      html:not(.dark) #admin-preloader {
+        background: #fafafa;
+      }
+
+      #admin-preloader.fade-out {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .admin-preloader-mark {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .admin-preloader-ring {
+        position: absolute;
+        width: 84px;
+        height: 84px;
+        border-radius: 9999px;
+        border: 2px solid rgba(255, 255, 255, 0.08);
+        border-top-color: #f5c451;
+        animation: admin-spin 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+
+      html:not(.dark) .admin-preloader-ring {
+        border-color: rgba(9, 9, 11, 0.08);
+        border-top-color: #09090b;
+      }
+
+      .admin-preloader-logo {
+        position: relative;
+        width: 60px;
+        height: 60px;
+        border-radius: 14px;
+        object-fit: cover;
+      }
+
+      .admin-preloader-label {
+        margin-top: 20px;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #a1a1aa;
+      }
+
+      html:not(.dark) .admin-preloader-label {
+        color: #52525b;
+      }
+
+      @keyframes admin-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="admin-preloader" aria-hidden="true">
+      <div class="admin-preloader-mark">
+        <div class="admin-preloader-ring"></div>
+        <img src="/logo.jpg" alt="" class="admin-preloader-logo" onerror="this.style.display='none'" />
+      </div>
+      <div class="admin-preloader-label">HAITIAN NUD ADMIN</div>
+    </div>
+
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
